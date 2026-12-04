@@ -62,7 +62,8 @@ window.__mount = (state) => {
   if (window.sim) window.sim.destroy();
   __ptf.ready = false;
   window.sim = PTFHost.mount(document.getElementById("frame"), {
-    src: ${JSON.stringify(simUrl)}, init: state === undefined ? init : Object.assign({}, init, { state }),
+    // A resuming host passes the learner's latest level with the state, as init.level wins over state.level (SIMULATOR-SPEC.md §4).
+    src: ${JSON.stringify(simUrl)}, init: state === undefined ? init : Object.assign({}, init, { state }, state && state.level ? { level: state.level } : {}),
     onReady() { __ptf.ready = true; log("ready", {}); },
     onEvent(e) { __ptf.events.push(e); log("event", e); },
     onState(s) { __ptf.states.push(s); log("state", s); },

@@ -32,7 +32,7 @@ before 1.0, minor versions may break compatibility.
 - `vendor/`: allowlisted build `chess.js@1.4.0` (BSD-2-Clause, global `ChessJS`, 37 KB) for board simulators that check legal moves, check and mate. Rules only; an engine such as Stockfish stays out of simulators (WebAssembly is blocked by the CSP).
 
 ### Fixed
-- A simulator opened at an explicit level showed the level saved in its state from an earlier session (all library simulators restore `state.level` after `init.level`). The level passed by the host now wins: SIMULATOR-SPEC.md §4 says so, the server and the player write it into `state.level`, and the player browser test fails without the fix.
+- A simulator opened at an explicit level showed the level saved in its state from an earlier session (all library simulators restore `state.level` after `init.level`). The level passed by the host now wins: SIMULATOR-SPEC.md §4 says so, the server and the player write it into `state.level`, and the player browser test fails without the fix. `ptf-selftest` resumes like a host: it passes the saved level as `init.level`.
 - Ordering cards: rows are moved in place instead of rebuilt on every arrow press, the start order is seeded by the question, and a tool result delivered again does not reshuffle the card (arrows did nothing in a desktop host on 2026-12-04; regression test in `quiz.browser.mjs`).
 
 ### Changed
