@@ -7,19 +7,40 @@
 //
 // Needs network access to www.wikidata.org. `verify` fails on IDs that do not
 // exist or redirect to another item, and warns when a `label` differs from the
-// item's English label.
+// item's English label. Requests that Wikidata turns away with 429 or 503 are
+// retried with a pause (its Retry-After, else 2, 4, 8, 16 s), and `verify` paces
+// its requests, so a busy CI runner does not fail the check.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import YAML from "yaml";
 
-const API = "https://www.wikidata.org/w/api.php";
-const WIKI = "https://www.wikidata.org/wiki";
-const HEADERS = { "User-Agent": "ptf-wikidata/0.1 (https://github.com/KaProblem/ptf-spec)" };
+// PTF_WIKIDATA_URL points the tool at another host (the tests use a local server).
+const BASE = (process.env.PTF_WIKIDATA_URL ?? "https://www.wikidata.org").replace(/\/$/, "");
+const API = `${BASE}/w/api.php`;
+const WIKI = `${BASE}/wiki`;
+const HEADERS = { "User-Agent": "ptf-wikidata/0.2 (https://github.com/KaProblem/ptf-spec)" };
+const RETRIES = 4;          // after the first attempt
+const MAX_WAIT_S = 60;      // longest pause we accept from Retry-After
+const PACE_MS = Number(process.env.PTF_WIKIDATA_PACE_MS ?? 250);   // between `verify` requests
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** fetch that waits and retries while Wikidata answers 429 (rate limit) or 503 (busy). */
+async function fetchRetry(url, opts = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, { headers: HEADERS, ...opts });
+    if ((res.status !== 429 && res.status !== 503) || attempt >= RETRIES) return res;
+    const after = Number(res.headers.get("retry-after"));
+    const wait = Number.isFinite(after) && after >= 0 ? Math.min(after, MAX_WAIT_S) : 2 ** (attempt + 1);
+    console.error(`Wikidata answered ${res.status}; retrying in ${wait} s (${attempt + 1}/${RETRIES})`);
+    await res.body?.cancel();
+    await sleep(wait * 1000);
+  }
+}
 
 async function api(params) {
   const url = `${API}?${new URLSearchParams({ format: "json", formatversion: "2", ...params })}`;
-  const res = await fetch(url, { headers: HEADERS });
+  const res = await fetchRetry(url);
   if (!res.ok) throw new Error(`Wikidata answered ${res.status} for ${url}`);
   return res.json();
 }
@@ -47,11 +68,11 @@ async function search(concept, lang) {
 }
 
 async function title(t) {
-  const res = await fetch(`${WIKI}/Special:ItemByTitle/enwiki/${encodeURIComponent(t.replace(/ /g, "_"))}`, { headers: HEADERS, redirect: "manual" });
+  const res = await fetchRetry(`${WIKI}/Special:ItemByTitle/enwiki/${encodeURIComponent(t.replace(/ /g, "_"))}`, { redirect: "manual" });
   const id = res.headers.get("location")?.match(/\/(Q[0-9]+)$/)?.[1];
   if (res.status === 429) throw new Error("Wikidata rate limit (429); wait a minute and try again");
   if (!id) { console.log(`no item for the English Wikipedia article "${t}"`); return; }
-  const entity = Object.values((await (await fetch(`${WIKI}/Special:EntityData/${id}.json`, { headers: HEADERS })).json()).entities)[0];
+  const entity = Object.values((await (await fetchRetry(`${WIKI}/Special:EntityData/${id}.json`)).json()).entities)[0];
   console.log(`${entity.id.padEnd(11)} ${entity.labels?.en?.value ?? ""}  · ${entity.descriptions?.en?.value ?? ""}`);
 }
 
@@ -65,8 +86,9 @@ async function verify(root) {
   const ids = [...new Set(uses.map((u) => u.id).filter((id) => /^Q[1-9][0-9]*$/.test(id ?? "")))];
   // Special:EntityData is cached and less rate-limited than the action API.
   const items = {};
-  for (const id of ids) {
-    const res = await fetch(`${WIKI}/Special:EntityData/${id}.json`, { headers: HEADERS });
+  for (const [i, id] of ids.entries()) {
+    if (i) await sleep(PACE_MS);
+    const res = await fetchRetry(`${WIKI}/Special:EntityData/${id}.json`);
     if (res.status === 404) continue;
     if (!res.ok) throw new Error(`Wikidata answered ${res.status} for ${id}`);
     const entity = Object.values((await res.json()).entities ?? {})[0];
