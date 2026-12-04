@@ -136,8 +136,26 @@ server.registerTool("get_element", {
   if (!d) throw new Error(`Unknown ID ${id}. Use search_library or list_library.`);
   const raw = readFileSync(d.file, "utf8");
   const head = raw.slice(0, raw.length - d.body.length);
-  return ok(head + (level ? onlyLevel(d.body, level) : d.body));
+  return ok(head + (level ? onlyLevel(d.body, level) : d.body) + simulatorTerms(d));
 }));
+
+/**
+ * The terms the element's simulators show (SIMULATOR-SPEC.md §2.2), appended to get_element so the tutor can
+ * introduce them before it opens a station (the guide's rule "Terms before guesses").
+ */
+function simulatorTerms(d) {
+  const out = [];
+  const seen = new Set();
+  for (const s of d.meta?.simulators ?? []) {
+    if (!s?.ref || seen.has(`${s.ref} ${s.station ?? ""}`)) continue;
+    seen.add(`${s.ref} ${s.station ?? ""}`);
+    let hit;
+    try { hit = lib().resolveSim(s.ref, d.id.split("/")[1]); } catch { continue; }
+    const lines = termLines(simInfo(hit).terms, s.station);
+    if (lines.length) out.push(`${hit.manifest.id}${s.station ? `, station ${s.station}` : ""}:\n${lines.join("\n")}`);
+  }
+  return out.length ? `\n\n# Simulator terms\n\nWords the simulators show. Introduce each in the learner's language before you open the station.\n\n${out.join("\n\n")}\n` : "";
+}
 
 server.registerTool("sync_library", {
   title: "Update the PTF library",
@@ -191,9 +209,15 @@ server.registerTool("show_question", {
     question_id: z.string().optional().describe("ID of a question block in the element"),
     question_ids: z.array(z.string()).min(1).max(15).optional().describe("Several question IDs of the element, shown together in one card (they must share the same media, or have none)"),
     question: z.record(z.string(), z.unknown()).optional().describe("A question block you wrote, e.g. {kind: multiple_choice, id, level, question, options[{text, correct, feedback}], explanation}"),
+    lang: z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/).optional().describe("Language of the texts on the card (BCP 47). With question_id(s): the language of `translations`"),
+    translations: z.record(z.string(), z.record(z.string(), z.unknown())).optional().describe(
+      "Your translation of element questions into the learner's language, keyed by question ID. Only texts: question, instruction, intro, " +
+      "title, text, explanation, hints[], options[{text, feedback}], items[] (same order), gaps[{answer, accepted[]}] (added as accepted " +
+      "answers), accepted[], prefix, unit, columns[], rows[][] (every column but the last), result.label, rubric[], sample_answer. " +
+      "Answer keys, objectives and misconceptions stay the element's, so the answer still counts as evidence."),
   },
   _meta: { ui: { resourceUri: QUIZ_URI }, "ui/resourceUri": QUIZ_URI },
-}, guarded(async ({ element, question_id, question_ids, question }) => {
+}, guarded(async ({ element, question_id, question_ids, question, lang: cardLang, translations }) => {
   if ([question, question_id, question_ids].filter(Boolean).length !== 1) throw new Error("Pass exactly one of question_id, question_ids (both with element) or question.");
   let qs = question ? [question] : null;
   let lang = null;
@@ -210,7 +234,14 @@ server.registerTool("show_question", {
       if (!q) throw new Error(`Element ${element} has no question ${id}. Questions: ${all.map((x) => `${x.id} (${x.kind})`).join(", ") || "none"}`);
       return q;
     });
-  }
+    if (translations) {
+      if (!cardLang) throw new Error("translations need lang: the language you translated into.");
+      for (const id of Object.keys(translations)) if (!qs.some((q) => q.id === id)) throw new Error(`translations has ${id}, which is not one of the questions shown.`);
+      qs = qs.map((q) => (translations[q.id] ? translateQuestion(q, translations[q.id]) : q));
+      lang = cardLang;
+    }
+  } else if (cardLang) lang = cardLang;
+  const preferred = learner.profile()?.preferred_lang;
   for (const q of qs) {
     const errors = questionErrors(q);
     if (errors.length) throw new Error(`Not a valid PTF question block${qs.length > 1 ? ` (${q.id})` : ""}: ${errors.join("; ")}`);
@@ -244,11 +275,57 @@ server.registerTool("show_question", {
     if (q.sample_answer) lines.push(`Sample answer: ${q.sample_answer}`);
     if (objects[q.id]) lines.push(`Then call record_progress with verb answered, object ${objects[q.id]} and result.score (0 to 1).`);
   }
+  if (preferred && lang && !sameLang(preferred, lang)) {
+    lines.push(`The card is in ${lang}, but the learner prefers ${preferred}. Unless the question is meant to be in ${lang} (a language course), ` +
+      `show it again with lang: "${preferred}" and translations of its texts (the guide's rule "Speak their language").`);
+  }
   if (hit) lines.push(transcriptBlock(hit));
   const structuredContent = { question: qs[0], questions: qs, element: element ?? null, object: objects[qs[0].id], objects, lang,
     ...(hit ? { media: mediaCard(hit, plays) } : {}) };
   return { content: [text(lines.join("\n"))], structuredContent, ...(hit ? { _meta: { "ptf/transcript": hit.transcript } } : {}) };
 }));
+
+const sameLang = (a, b) => String(a).toLowerCase().split("-")[0] === String(b).toLowerCase().split("-")[0];
+
+/**
+ * Lays a tutor's translation over an element question (W3: cards in the learner's language). Only texts change;
+ * what the card checks against (correct flags, order, numbers, the last column of a worked table) stays the element's,
+ * and translated answers of cloze and guess_next are added as accepted answers next to the original ones.
+ */
+export function translateQuestion(q, t) {
+  const out = structuredClone(q);
+  const str = (v) => typeof v === "string" && v.trim() !== "";
+  const sameLength = (key, a, b) => {
+    if (!Array.isArray(b)) return false;
+    if (!Array.isArray(a) || a.length !== b.length) throw new Error(`translation of ${q.id}: ${key} needs ${a?.length ?? 0} entries, got ${b.length}.`);
+    return true;
+  };
+  for (const key of ["question", "instruction", "intro", "title", "text", "explanation", "prefix", "unit", "sample_answer", "hint"]) {
+    if (str(t[key]) && key in q) out[key] = t[key];
+  }
+  for (const key of ["hints", "items", "columns", "rubric"]) {
+    if (key in q && sameLength(key, q[key], t[key])) out[key] = t[key].map((v, i) => (str(v) ? v : q[key][i]));
+  }
+  if (q.options && sameLength("options", q.options, t.options)) {
+    out.options = q.options.map((o, i) => ({ ...o, ...(str(t.options[i]?.text) ? { text: t.options[i].text } : {}),
+      ...(str(t.options[i]?.feedback) ? { feedback: t.options[i].feedback } : {}) }));
+  }
+  if (q.gaps && sameLength("gaps", q.gaps, t.gaps)) {
+    out.gaps = q.gaps.map((g, i) => {
+      const extra = [t.gaps[i]?.answer, ...(t.gaps[i]?.accepted ?? [])].filter((a) => str(a) && a !== g.answer);
+      return extra.length ? { ...g, accepted: [...new Set([...(g.accepted ?? []), ...extra])] } : g;
+    });
+  }
+  if (q.kind === "guess_next") {
+    const extra = [t.answer, ...(t.accepted ?? [])].filter((a) => str(a) && a !== q.answer);
+    if (extra.length) out.accepted = [...new Set([...(q.accepted ?? []), ...extra])];
+  }
+  if (q.rows && sameLength("rows", q.rows, t.rows)) {
+    out.rows = q.rows.map((row, i) => row.map((cell, j) => (j < row.length - 1 && str(t.rows[i]?.[j]) ? t.rows[i][j] : cell)));
+  }
+  if (q.result && str(t.result?.label)) out.result = { ...q.result, label: t.result.label };
+  return out;
+}
 
 // ---------- media (SPEC.md §6.9) ----------
 
@@ -327,7 +404,32 @@ server.registerTool("show_figure", {
 function simInfo(hit) {
   const m = hit.manifest;
   return { id: m.id, version: m.version, title: m.title, description: m.description, lang: m.lang, levels: m.levels,
-    stations: (m.stations ?? []).map((s) => ({ id: s.id, title: s.title, levels: s.levels })), deprecated: m.deprecated ?? undefined };
+    stations: (m.stations ?? []).map((s) => ({ id: s.id, title: s.title, levels: s.levels })), terms: Array.isArray(m.terms) ? m.terms : [],
+    deprecated: m.deprecated ?? undefined };
+}
+
+/** The terms a station shows (SIMULATOR-SPEC.md §2.2), as lines for the tutor. */
+export function termLines(terms, station) {
+  return terms.filter((t) => t?.ui && t?.means && (!station || !t.stations?.length || t.stations.includes(station)))
+    .map((t) => `- "${t.ui}"${t.ui.toLowerCase() === t.means.toLowerCase() ? "" : ` = ${t.means}`}${t.note ? `: ${t.note}` : ""}`);
+}
+
+/**
+ * The level to use when the tutor gives none (LEARNER-RECORD.md §5 "Which level"): explicit level, then the
+ * element's target level, then the target level of a course that contains the element, then style.default_level.
+ */
+function resolveLevel(level, element) {
+  if (level) return { level, source: "explicit" };
+  const state = learner.state();
+  const el = element ? state.elements[element]?.target_level : null;
+  if (el) return { level: el, source: "element target level" };
+  if (element) {
+    for (const [path, c] of Object.entries(state.courses)) {
+      if (c.target_level && pathInfo(path)?.steps.some((s) => s.element === element)) return { level: c.target_level, source: `course ${path}` };
+    }
+  }
+  const def = learner.profile()?.style?.default_level;
+  return def ? { level: def, source: "profile default_level" } : { level: null, source: null };
 }
 
 server.registerTool("show_simulator", {
@@ -351,14 +453,21 @@ server.registerTool("show_simulator", {
   const hit = lib().resolveSim(sim, bundle);
   const info = simInfo(hit);
   if (station && !info.stations.some((s) => s.id === station)) throw new Error(`Unknown station ${station}. Stations: ${info.stations.map((s) => s.id).join(", ")}`);
-  const state = learner.simState(info.id);
+  const picked = resolveLevel(level, element);
+  if (picked.level && info.levels?.length && !info.levels.includes(picked.level)) Object.assign(picked, { level: null, source: null });
+  let state = learner.simState(info.id);
+  // An explicit or resolved level wins over the level saved in the simulator's state (SIMULATOR-SPEC.md §4).
+  if (picked.level && state && typeof state === "object" && !Array.isArray(state)) state = { ...state, level: picked.level };
   const done = learner.progress().simulators[info.id]?.stations_completed ?? [];
   const prefs = learner.profile()?.accessibility;
-  const launch = { sim: info, level: level ?? null, station: station ?? null, focus: station ? (focus ?? true) : false, element: element ?? null, params: params ?? {}, state,
+  const terms = termLines(info.terms, station);
+  const launch = { sim: info, level: picked.level, station: station ?? null, focus: station ? (focus ?? true) : false, element: element ?? null, params: params ?? {}, state,
     prefs: prefs ? { reducedMotion: !!prefs.reduced_motion, fontScale: prefs.font_scale ?? 1 } : {} };
   const lines = [
-    `Showing ${info.title} (${info.id}@${info.version}) to the learner${level ? ` at level ${level}` : ""}${station ? `, station ${station}${launch.focus ? " (focus mode)" : ""}` : ""}.`,
+    `Showing ${info.title} (${info.id}@${info.version}) to the learner${picked.level ? ` at level ${picked.level}${picked.source === "explicit" ? "" : ` (from the ${picked.source})`}` : ""}${station ? `, station ${station}${launch.focus ? " (focus mode)" : ""}` : ""}.`,
     `UI language: ${(info.lang ?? []).join(", ")}. Stations: ${info.stations.map((s) => s.id).join(", ") || "none"}.`,
+    ...(terms.length ? [`Terms on screen${station ? ` in ${station}` : ""} (the learner must know each before using it; if you have not introduced one yet, do it now in their language, ` +
+      `with what too small and too large do for a setting):\n${terms.join("\n")}`] : []),
     ...(done.length ? [`The learner already completed station(s) ${done.join(", ")} of this simulator${station && done.includes(station) ? `, including ${station}: offer a short recap or the next station instead of repeating it` : ""}.`] : []),
     "Tell the learner what to look for, then ask what they noticed before you explain. Their activity is recorded in the learner record.",
     "If the learner cannot see the simulator (host without MCP Apps support), call export_simulator and give them the file.",

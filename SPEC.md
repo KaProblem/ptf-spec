@@ -193,6 +193,9 @@ objectives:                              # RECOMMENDED: what the learner can do 
       college: Writes the formula, computes it and explains the role of the exponential.
   - id: larger-score
     text: Predict how a larger score changes the distribution.
+terms:                                   # RECOMMENDED: vocabulary of the step
+  introduces: [logit, softmax, temperature]
+  requires: [token, probability]
 about:                                   # RECOMMENDED: Wikidata items (§6.6)
   - { wikidata: Q7554146, label: softmax function }
 requires:                                # prerequisites
@@ -242,6 +245,18 @@ license: CC-BY-SA-4.0
   level, what counts as having shown it ("describes", "computes",
   "derives"), so the tutor and the author of a question know what a check at
   that depth asks for. Keys are level IDs of the element.
+- `terms`: the vocabulary of the step. `introduces` lists the terms this
+  element defines; the tutor explains each one (what it is, and for a
+  setting what too small and too large do) before a question, a guess, a
+  figure or a simulator uses it. `requires` lists terms the learner must
+  already know, introduced by an element in `requires` or general
+  knowledge; the tutor catches up a missing one briefly. Terms are written
+  as the learner meets them, lowercase and singular ("logit", "learning
+  rate"). A term a simulator shows under another name is mapped in that
+  simulator's `terms` (SIMULATOR-SPEC.md §2.2); the element's texts name
+  both, so the learner hears that "step size" is the learning rate.
+  `ptf-check` warns about vocabulary that questions and level texts use
+  before it is introduced (§11).
 - `requires`: what the learner should know first. An entry from another
   library carries the URL of that library's catalog, so a host can offer to
   connect it.
@@ -284,6 +299,11 @@ facts and Misconceptions. A level text:
 - MUST be complete on its own: it reaches every objective at its depth and
   never builds on another level's text (a tutor usually gets only one);
 - SHOULD start with something to try or picture, not with a definition;
+- MUST introduce every term of `terms.introduces` it uses (one sentence on
+  what it is) before the first prediction, guess or question that uses it.
+  The try is about a relationship between things the learner can already
+  name ("what happens to the others if one score grows?"), never about
+  vocabulary ("guess the softmax of (2, 1, 0)");
 - MAY carry a version marker below the heading, `<!-- ptf:text v2 -->`, so
   learner outcomes can be attributed to the exact text (§10);
 - MAY be translated as `# Level: highschool (de)`. The canonical language is
@@ -462,7 +482,10 @@ Library questions are reviewed examples; a tutor MAY ask its own.
 | `free_text` | Answers in their own words | `question`, `rubric[]`, `sample_answer` |
 
 Details: [schemas/question-block.schema.json](schemas/question-block.schema.json).
-Every objective SHOULD have a `check` or `probe` question at every level
+A question SHOULD use only terms the learner has met: the element's
+`terms.introduces` and the terms of the elements it requires; a `warmup`
+question asks about a relationship, not about a term the step has not
+introduced yet. Every objective SHOULD have a `check` or `probe` question at every level
 of the element; `ptf-check` lists the gaps. A tutor's own questions name
 objectives the same way when it records the answer. Wrong options SHOULD be
 real misconceptions with `feedback`.
@@ -677,6 +700,15 @@ A PTF v0.1 bundle is conformant if:
 
 `tools/ptf-check` checks all of this. Consumers MUST tolerate unknown types,
 keys and levels and missing optional sections.
+
+`ptf-check` also warns (not an error) where vocabulary comes before its
+introduction (§6.1 `terms`): a question that uses a term of the library's
+vocabulary (every element's `terms.introduces`) which neither its element
+nor an element it requires introduces; a level text whose prediction, guess
+or question uses a term it has not named in an earlier sentence; and a
+simulator `terms` entry whose `means` the element does not list in `terms`,
+or whose different `ui` word a level text uses without naming `means` at or
+before its first use.
 
 ---
 

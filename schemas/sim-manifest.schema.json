@@ -87,6 +87,43 @@
         }
       }
     },
+    "terms": {
+      "type": "array",
+      "description": "Terms the simulator's UI shows (SIMULATOR-SPEC.md §2.2): the tutor introduces each one before opening a station. `ui` is the word on screen, `means` the term the learning elements use.",
+      "items": {
+        "type": "object",
+        "required": [
+          "ui",
+          "means"
+        ],
+        "properties": {
+          "ui": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The word or label as the UI shows it (in the simulator's first `lang`)."
+          },
+          "means": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The term of the learning elements it stands for; equal to `ui` when the UI uses the term itself."
+          },
+          "stations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Stations that show it; default all."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "What the learner must know before using it, e.g. what too small and too large do."
+          }
+        }
+      }
+    },
     "entry": {
       "type": "string",
       "default": "index.html"

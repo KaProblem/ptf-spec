@@ -175,6 +175,17 @@ try {
   await open(ordering, ".order li");
   const texts = async () => appFrame().locator(".order li .txt").allInnerTexts();
   check((await texts()).join() !== "one,two,three,four", "ordering starts shuffled");
+  // Regression (ordering arrows did nothing in a desktop host, 2026-12-04): rows move in place and keep focus,
+  // and the same tool result delivered again does not reshuffle the card.
+  const before = await texts();
+  await appFrame().locator(".order li").nth(0).locator("button.move").nth(1).click();
+  const moved = await texts();
+  check(moved[0] === before[1] && moved[1] === before[0], `the down arrow moves an item one place down (${before} -> ${moved})`);
+  check(await appFrame().evaluate(() => document.activeElement?.classList.contains("move") && document.activeElement.isConnected),
+    "the pressed arrow stays in the card and keeps focus");
+  await page.evaluate(() => document.getElementById("app").contentWindow.postMessage({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: RESULT }, "*"));
+  await page.waitForTimeout(150);
+  check((await texts()).join() === moved.join(), "the same tool result delivered again keeps the learner's order");
   for (let target = 0; target < 4; target++) {
     let at = (await texts()).indexOf(["one", "two", "three", "four"][target]);
     while (at > target) { await appFrame().locator(".order li").nth(at).locator("button.move").first().click(); at--; }

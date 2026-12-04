@@ -17,6 +17,9 @@ objectives:
     criteria:
       child: Says what comes after a number and that it is "one more".
       highschool: Explains why 99 is followed by 100 using "add one".
+terms:
+  introduces: [counting]
+  requires: [number]
 about:
   - wikidata: Q247154
     label: counting

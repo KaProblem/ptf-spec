@@ -120,6 +120,102 @@ function sectionText(body, heading) {
   return m ? m[1] : null;
 }
 
+// ---------- terms (SPEC.md §6.1 `terms`, §11) ----------
+
+/** id -> { introduces, requires (terms), elements (required element ids) } for every element under the library root. */
+let TERMS = new Map();
+const lc = (t) => String(t).trim().toLowerCase();
+function indexTerms(bundles) {
+  const index = new Map();
+  for (const b of bundles) {
+    for (const f of walk(b)) {
+      if (!f.endsWith(".md") || f.split(sep).includes("media")) continue;
+      const fm = parseFrontmatter(readFileSync(f, "utf8"));
+      const d = fm?.data;
+      if (d?.type !== "Learning Element" || !d.id) continue;
+      const t = d.terms && typeof d.terms === "object" ? d.terms : null;
+      index.set(d.id, { declared: Boolean(t), introduces: (t?.introduces ?? []).map(lc), requires: (t?.requires ?? []).map(lc),
+        elements: (d.requires ?? []).map((r) => (typeof r === "string" ? r : r?.id)).filter(Boolean) });
+    }
+  }
+  return index;
+}
+/** Terms a learner has met when they reach this element: its own, its `terms.requires`, and what required elements introduce. */
+function knownTerms(id, seen = new Set()) {
+  const out = new Set();
+  const e = TERMS.get(id);
+  if (!e || seen.has(id)) return out;
+  seen.add(id);
+  for (const t of [...e.introduces, ...e.requires]) out.add(t);
+  for (const r of e.elements) for (const t of knownTerms(r, seen)) out.add(t);
+  return out;
+}
+/** Terms a learner met before this element (what required elements introduce, and `terms.requires`). */
+function priorTerms(id) {
+  const e = TERMS.get(id);
+  const out = new Set(e?.requires ?? []);
+  for (const r of e?.elements ?? []) for (const t of knownTerms(r)) out.add(t);
+  return out;
+}
+const termRe = (t) => new RegExp(`(?<![\\p{L}\\p{N}_-])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[\\s-]+")}(?:s|es)?(?![\\p{L}\\p{N}_-])`, "iu");
+const mentions = (text, t) => termRe(t).test(text);
+const firstAt = (text, t) => { const m = termRe(t).exec(text); return m ? m.index : -1; };
+const PREDICTION = /\b(guess(?:es|ing)?|predict(?:s|ion|ing)?|before (?:reading|computing|looking|you (?:compute|read|look|run))|what do you (?:think|expect))\b|\?\s*$/i;
+/** The text a learner sees before answering a question. */
+const questionText = (q) => [q.question, q.instruction, q.intro, q.title, q.text, q.prefix, q.unit,
+  ...(q.options ?? []).map((o) => o?.text), ...(q.items ?? []), ...(q.columns ?? [])].filter((x) => typeof x === "string").join("\n");
+/** `# Level: <id>` sections (not translations), as [level, text]. */
+const levelTexts = (body) => [...body.matchAll(/^#\s+Level:\s*([a-z0-9-]+)\s*$([\s\S]*?)(?=^#\s|(?![\s\S]))/gm)].map((m) => [m[1], m[2].replace(/<!--[\s\S]*?-->/g, "")]);
+const sentences = (text) => text.split(/\n\s*\n|(?<=[.!?:])\s+/).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+
+function checkTerms(f, d, body, questions, simIndex) {
+  const own = TERMS.get(d.id);
+  const vocabulary = new Set([...TERMS.values()].flatMap((e) => e.introduces));
+  const simTerms = [];
+  for (const s of d.simulators ?? []) {
+    if (!s.ref || !s.ref.includes("@")) continue;
+    const r = resolveRef(s.ref, simIndex);
+    const m = r.best && simIndex[r.id][r.best].manifest;
+    for (const t of (Array.isArray(m?.terms) ? m.terms : [])) {
+      if (!t?.ui || !t?.means) continue;
+      if (s.station && t.stations?.length && !t.stations.includes(s.station)) continue;
+      simTerms.push({ ...t, sim: r.id });
+    }
+  }
+  if (!own?.declared) {
+    if (simTerms.length) warn(f, `uses simulators that show terms (${[...new Set(simTerms.map((t) => t.ui))].join(", ")}) but declares no \`terms\` (SPEC.md §6.1)`);
+    return;
+  }
+  const known = knownTerms(d.id);
+  const where = (q) => `${f}#${q.id ?? "?"}`;
+  for (const q of questions.values()) {
+    const missing = [...vocabulary].filter((t) => !known.has(t) && mentions(questionText(q), t));
+    if (missing.length) warn(where(q), `question uses ${missing.map((t) => `"${t}"`).join(", ")}, which neither this element nor an element it requires introduces (terms, SPEC.md §7)`);
+  }
+  const prior = priorTerms(d.id);
+  for (const [level, text] of levelTexts(body)) {
+    const named = new Set(prior);
+    for (const sentence of sentences(text)) {
+      if (PREDICTION.test(sentence)) {
+        const early = own.introduces.filter((t) => !named.has(t) && mentions(sentence, t));
+        if (early.length) warn(f, `"# Level: ${level}": the prediction "${sentence.slice(0, 70)}${sentence.length > 70 ? "…" : ""}" uses ${early.map((t) => `"${t}"`).join(", ")} before the text names it; terms before guesses (SPEC.md §6.3)`);
+      }
+      for (const t of own.introduces) if (mentions(sentence, t)) named.add(t);
+    }
+  }
+  const seenMeans = new Set();
+  for (const t of simTerms) {
+    const means = lc(t.means), ui = lc(t.ui);
+    if (!known.has(means) && !seenMeans.has(means)) warn(f, `simulator ${t.sim} shows "${t.ui}" (${t.means}), which is not in this element's \`terms\` or those of the elements it requires (SIMULATOR-SPEC.md §2.2)`);
+    seenMeans.add(means);
+    if (ui === means) continue;
+    for (const [level, text] of levelTexts(body)) {
+      const u = firstAt(text, ui), m = firstAt(text, means);
+      if (u >= 0 && (m < 0 || m > u + 120)) warn(f, `"# Level: ${level}" uses the simulator's word "${t.ui}" without saying first that it is the ${t.means} (SIMULATOR-SPEC.md §2.2)`);
+    }
+  }
+}
+
 // ---------- integrity ----------
 
 export function integrityOf(simDir, manifestName = existsSync(join(simDir, "lab.json")) ? "lab.json" : "sim.json") {
@@ -374,6 +470,7 @@ function checkBundle(bundleDir, simIndex, codeIndex = {}) {
     }
 
     checkAnswers(bundleDir, rel, f, questions);
+    checkTerms(f, d, fm.body, questions, simIndex);
 
     for (const l of d.levels ?? []) if (!checkLevels.has(l)) warn(f, `level "${l}" has no \`check\` or \`probe\` question; every level tests the whole concept at its depth (SPEC.md §5.2)`);
     if (objIds.size) {
@@ -648,6 +745,7 @@ function cmdCheck(root) {
   const labDirs = walk(root).filter((f) => f.endsWith(`${sep}lab.json`)).map(dirname);
   for (const d of labDirs) checkCode(d);
   const bundles = findBundles(root);
+  TERMS = indexTerms(bundles);
   let docs = 0;
   for (const b of bundles) docs += checkBundle(b, indexSims(simRootsFor(b, root)), indexSims(simRootsFor(b, root, "code"), "lab.json"));
   if (existsSync(join(root, CATALOG_FILE))) checkCatalog(root);

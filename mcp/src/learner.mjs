@@ -111,6 +111,8 @@ export function derive(events) {
       if (ev.verb === "started" && ev.object === path) { c.status = "active"; c.started ??= ev.at; }
       if (ev.verb === "left" && ev.object === path) c.status = "left";
       if (ev.verb === "completed" && ev.object === path) c.status = "completed";
+      // A level for the whole course (LEARNER-RECORD.md §5 "Which level").
+      if ((ev.verb === "level_changed" || ev.verb === "deeper") && ev.object === path && ev.level) c.target_level = ev.level;
       c.last_activity = ev.at;
       if (ev.note) c.last_note = ev.note;
     }

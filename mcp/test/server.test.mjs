@@ -1,6 +1,6 @@
 // End-to-end: start the server over stdio against the example library and call its tools.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
@@ -290,4 +290,63 @@ test("show_question plays the media of a listening set and keeps the transcript 
   assert.equal(play.structuredContent.level, "child");
   const none = await client.callTool({ name: "show_media", arguments: { element: "ptf:el/demo/counting", media: "nope" } });
   assert.match(none.content[0].text, /no media nope\. Media: sam-apples/);
+});
+
+// Terms before guesses and levels that hold (2026-12-04): a second server on a copy of the example whose simulator
+// lists terms and supports two levels.
+test("show_simulator returns the simulator's terms, resolves the level and lets it win over saved state", async () => {
+  const lib = join(mkdtempSync(join(tmpdir(), "ptf-terms-")), "lib");
+  cpSync(LIB, lib, { recursive: true });
+  const simJson = join(lib, "sims/counter/1.0.0/sim.json");
+  const m = JSON.parse(readFileSync(simJson, "utf8"));
+  Object.assign(m, { levels: ["child", "highschool"], terms: [{ ui: "step size", means: "learning rate", stations: ["count"], note: "too large overshoots" }] });
+  writeFileSync(simJson, JSON.stringify(m, null, 2));
+  const c = new Client({ name: "test", version: "0" });
+  await c.connect(new StdioClientTransport({ command: process.execPath, args: [entry], stderr: "ignore",
+    env: { ...process.env, PTF_LIBRARY: lib, PTF_LEARNER: mkdtempSync(join(tmpdir(), "ptf-learner-")), PTF_WORKSPACE: workspaceDir } }));
+  try {
+    const md = (await c.callTool({ name: "get_element", arguments: { id: "ptf:el/demo/counting" } })).content[0].text;
+    assert.match(md, /# Simulator terms[\s\S]*ptf:sim\/counter, station count:\n- "step size" = learning rate: too large overshoots/);
+    await c.callTool({ name: "ptf_save_state", arguments: { sim: "ptf:sim/counter", state: { level: "child", n: 3 } } });
+    await c.callTool({ name: "update_learner_profile", arguments: { style: { default_level: "child" } } });
+    let r = await c.callTool({ name: "show_simulator", arguments: { sim: "counter", station: "count", element: "ptf:el/demo/counting" } });
+    assert.equal(r.structuredContent.level, "child");
+    assert.match(r.content[0].text, /at level child \(from the profile default_level\)/);
+    assert.deepEqual(r.structuredContent.sim.terms[0].ui, "step size");
+    assert.match(r.content[0].text, /Terms on screen in count[\s\S]*- "step size" = learning rate: too large overshoots/);
+    // A level for the course beats the profile default; an explicit level beats both and the saved state.
+    await c.callTool({ name: "record_progress", arguments: { verb: "level_changed", object: "ptf:path/demo/count-to-ten", level: "highschool" } });
+    r = await c.callTool({ name: "show_simulator", arguments: { sim: "counter", element: "ptf:el/demo/counting" } });
+    assert.equal(r.structuredContent.level, "highschool");
+    assert.match(r.content[0].text, /from the course ptf:path\/demo\/count-to-ten/);
+    assert.equal(r.structuredContent.state.level, "highschool", "the resolved level replaces the level saved in the state");
+    assert.equal(r.structuredContent.state.n, 3);
+    const course = json(await c.callTool({ name: "get_learner", arguments: { course: "ptf:path/demo/count-to-ten" } }));
+    assert.equal(course.target_level, "highschool");
+    r = await c.callTool({ name: "show_simulator", arguments: { sim: "counter", level: "child", element: "ptf:el/demo/counting" } });
+    assert.equal(r.structuredContent.state.level, "child");
+  } finally { await c.close(); }
+});
+
+test("show_question lays a translation over an element question and keeps its answer key", async () => {
+  await client.callTool({ name: "update_learner_profile", arguments: { preferred_lang: "de" } });
+  const en = await client.callTool({ name: "show_question", arguments: { element: "ptf:el/demo/counting", question_id: "q2" } });
+  assert.match(en.content[0].text, /The card is in en, but the learner prefers de/);
+  const q = en.structuredContent.question;
+  const r = await client.callTool({ name: "show_question", arguments: { element: "ptf:el/demo/counting", question_id: "q2", lang: "de",
+    translations: { q2: { question: "Frage auf Deutsch?", options: q.options.map((o, i) => ({ text: `Option ${i}`, feedback: `Rückmeldung ${i}` })),
+      explanation: "Erklärung." } } } });
+  assert.ok(!r.isError, r.content[0].text);
+  const t = r.structuredContent.question;
+  assert.equal(r.structuredContent.lang, "de");
+  assert.equal(t.question, "Frage auf Deutsch?");
+  assert.deepEqual(t.options.map((o) => o.correct), q.options.map((o) => o.correct), "answer key stays the element's");
+  assert.deepEqual(t.objectives, q.objectives);
+  assert.equal(r.structuredContent.object, "ptf:el/demo/counting#q2", "the answer still counts for the element");
+  assert.doesNotMatch(r.content[0].text, /but the learner prefers/);
+  const bad = await client.callTool({ name: "show_question", arguments: { element: "ptf:el/demo/counting", question_id: "q2", lang: "de",
+    translations: { q2: { options: [{ text: "nur eine" }] } } } });
+  assert.ok(bad.isError);
+  assert.match(bad.content[0].text, /options needs \d+ entries, got 1/);
+  await client.callTool({ name: "update_learner_profile", arguments: { preferred_lang: "en" } });
 });

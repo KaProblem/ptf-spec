@@ -125,7 +125,7 @@ A small subset of xAPI. Events never change. Schema:
 | `profile_updated` | The profile changed (§3). | `fields` |
 | `station_completed` | A simulator station's task is done. | |
 | `experienced`, `attempted` | Saw an explanation or station; began a task. | |
-| `understood`, `rephrase`, `deeper`, `stuck`, `level_changed`, `asked` | What the learner said or asked for. `deeper` and `level_changed` set the element's target level. | `response` for `asked` |
+| `understood`, `rephrase`, `deeper`, `stuck`, `level_changed`, `asked` | What the learner said or asked for. `deeper` and `level_changed` set the target level of their object: an element, or a course when the object is a path. | `response` for `asked` |
 | `reported_broken` | A simulator did not work. | |
 
 Hosts set `context.catalog` and `context.version` when they know them. An ID
@@ -163,12 +163,27 @@ element is **done** when it has a completion at any level.
 | --- | --- |
 | `status` | `planned` (a path in a goal), `active` (`started`), `left`, `completed` (every non-optional step done, or a `completed` event for the path); a host MAY add `access_lost`. |
 | `current_step` | The first step that is neither done nor skipped. |
+| `target_level` | The level of the latest `level_changed` or `deeper` whose object is the path. |
 | `steps` | Per step: levels completed, done, skipped, target level. |
 | `placement` | The `assessed` events. |
 | `last_note`, `sharing` | The latest `note`; the consents (§7). |
 
 A skipped step stays open for completion: a course with skipped
 non-optional steps is not completed.
+
+**Which level.** A learner may want different depths in different courses
+(college for a course on LLMs, high school for school maths), so the level
+is stored where it applies and the most specific one wins:
+
+1. the level the tutor passes explicitly (a tool call's `level`);
+2. the element's `target_level`;
+3. the course's `target_level` (when the element is used inside that course);
+4. the profile's `style.default_level`.
+
+A host that opens a simulator or filters level texts without an explicit
+level uses this order and says which level and source it used. Free text in
+`notes` never sets a level: when the learner says "this course at college
+level", the tutor records `level_changed` with the path as object.
 
 ---
 

@@ -332,3 +332,65 @@ test("media over 10 MiB and wrong file types are rejected", () => {
   assert.match(r.stdout, /has 11\.0 MiB; files over 10 MiB go to an https URL/);
   assert.match(r.stdout, /media\/sam-apples\.mp3 is not an MP3 file/);
 });
+
+// Terms before guesses (SPEC.md §6.1 terms, §6.3, §7, §11): the cases of the LLM course session of 2026-12-04.
+function termsLibrary({ fixed = false } = {}) {
+  const lib = copyExample();
+  const el = (name, fm, body) => writeFileSync(join(lib, `bundles/demo/elements/${name}.md`), `---
+type: Learning Element
+ptf_version: "0.1"
+id: ptf:el/demo/${name}
+title: ${name}
+description: Test element.
+lang: en
+levels: [college]
+${fm}
+status: draft
+version: 1.0.0
+license: CC-BY-SA-4.0
+---
+
+# Core
+
+Test.
+
+${body}
+
+# Misconceptions
+
+- **m**: wrong → right.
+`);
+  el("attention", "terms:\n  introduces: [attention]", "# Level: college\n\nAttention lets a token look back.");
+  el("softmax", "terms:\n  introduces: [logit, softmax, temperature]\n  requires: [probability]", (fixed
+    ? "# Level: college\n\nThe model gives every token a raw score, a logit; softmax turns logits into probabilities. Take logits z = (2, 1, 0) and guess the probabilities before computing."
+    : "# Level: college\n\nTake logits z = (2, 1, 0) and guess the probabilities before computing: softmax gives about (0.67, 0.24, 0.09).") +
+    "\n\n# Questions\n\n```ptf-question\n" + JSON.stringify({ kind: "free_text", id: "scaling", level: "college", purpose: "transfer",
+      question: fixed ? "Why does a large temperature flatten the softmax?" : "Why do transformers divide attention scores by √d before the softmax?",
+      rubric: ["x"], sample_answer: "x", explanation: "x" }) + "\n```");
+  el("bigram", "terms:\n  introduces: [gradient, learning rate]\nrequires: [ptf:el/demo/softmax]\nsimulators:\n  - ref: ptf:sim/stepper@^1.0.0\n    station: nudge",
+    fixed ? "# Level: college\n\nThe learning rate (the simulator calls it step size) sets how far each step goes. The step size matters."
+      : "# Level: college\n\nPress the button a few times. The step size matters: tiny steps learn slowly.");
+  const sim = join(lib, "sims/stepper/1.0.0");
+  cpSync(join(lib, "sims/counter/1.0.0"), sim, { recursive: true });
+  const m = JSON.parse(readFileSync(join(sim, "sim.json"), "utf8"));
+  Object.assign(m, { id: "ptf:sim/stepper", levels: ["college"], stations: [{ id: "nudge", title: "Nudge" }],
+    terms: [{ ui: "step size", means: "learning rate", stations: ["nudge"] }] });
+  writeFileSync(join(sim, "sim.json"), JSON.stringify(m, null, 2));
+  return lib;
+}
+
+test("terms: reports a guess before the term, an unintroduced term in a question and a simulator synonym", () => {
+  const r = run(termsLibrary());
+  assert.match(r.stdout, /softmax\.md: "# Level: college": the prediction "Take logits z = \(2, 1, 0\) and guess.*uses "logit" before the text names it/);
+  assert.match(r.stdout, /softmax\.md#scaling: question uses "attention", which neither this element nor an element it requires introduces/);
+  assert.match(r.stdout, /bigram\.md: "# Level: college" uses the simulator's word "step size" without saying first that it is the learning rate/);
+  const fixed = run(termsLibrary({ fixed: true }));
+  assert.doesNotMatch(fixed.stdout, /before the text names it|which neither this element|without saying first|declares no `terms`|not in this element's `terms`/, fixed.stdout);
+});
+
+test("terms: a simulator term the element does not list is reported", () => {
+  const lib = termsLibrary({ fixed: true });
+  const f = join(lib, "bundles/demo/elements/bigram.md");
+  writeFileSync(f, readFileSync(f, "utf8").replace("introduces: [gradient, learning rate]", "introduces: [gradient]"));
+  assert.match(run(lib).stdout, /simulator ptf:sim\/stepper shows "step size" \(learning rate\), which is not in this element's `terms`/);
+});

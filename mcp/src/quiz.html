@@ -337,9 +337,14 @@
     else if (q.kind === "calculation_steps") renderSteps(main, q);
     else fail("unsupported kind " + q.kind);
   }
+  var shownKey = null;
   function onToolResult(result) {
     var sc = result.structuredContent;
     if (!sc || !(sc.question || sc.media)) { fail(((result.content || [])[0] || {}).text || "no question in tool result"); return; }
+    // Some hosts deliver the same tool result again (on re-render or resize); keep the card and the learner's work.
+    var key = JSON.stringify([sc.questions || sc.question, sc.media && sc.media.id, sc.lang]);
+    if (key === shownKey) return;
+    shownKey = key;
     data = sc;
     answers = {};
     transcript = (result._meta && result._meta["ptf/transcript"]) || null;
@@ -361,6 +366,14 @@
     if (qs.length) $("hint").textContent = t.answerAll(qs.length);
   }
 
+  // Same start order for the same question, so a card the host renders again does not reshuffle.
+  function seededShuffle(list, seed) {
+    var h = 2166136261, a = list.slice(), str = String(seed);
+    for (var k = 0; k < str.length; k++) { h ^= str.charCodeAt(k); h = Math.imul(h, 16777619) >>> 0; }
+    function rnd() { h = (Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9) >>> 0; return h / 4294967296; }
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)); var x = a[i]; a[i] = a[j]; a[j] = x; }
+    return a;
+  }
   function shuffled(list) {
     var a = list.slice();
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var x = a[i]; a[i] = a[j]; a[j] = x; }
@@ -553,30 +566,48 @@
   function renderOrdering(main, q) {
     $("hint").textContent = t.order;
     main.appendChild(el("p", "q", q.instruction));
-    var order = shuffled(q.items), tries = 0;
-    while (tries++ < 10 && order.join("\u0000") === q.items.join("\u0000")) order = shuffled(q.items);
+    var order = seededShuffle(q.items, q.id || q.instruction), tries = 0;
+    while (tries++ < 10 && order.join("\u0000") === q.items.join("\u0000")) order = seededShuffle(q.items, (q.id || "") + tries);
     var list = el("ol", "order");
     main.appendChild(list);
-    function paint() {
-      list.innerHTML = "";
-      order.forEach(function (item, i) {
-        var li = el("li");
-        li.appendChild(el("span", "pos", (i + 1) + "."));
-        li.appendChild(el("span", "txt", item));
-        [["\u2191", t.up, -1], ["\u2193", t.down, 1]].forEach(function (d) {
-          var b = el("button", "move", d[0]);
-          b.type = "button";
-          b.setAttribute("aria-label", d[1] + ": " + item);
-          b.disabled = i + d[2] < 0 || i + d[2] >= order.length;
-          b.addEventListener("click", function () {
-            var j = i + d[2], x = order[i]; order[i] = order[j]; order[j] = x;
-            paint();
-            var again = list.children[j] && list.children[j].querySelectorAll("button.move")[d[2] < 0 ? 0 : 1];
-            if (again && !again.disabled) again.focus(); else if (list.children[j]) list.children[j].querySelector("button.move:not(:disabled)").focus();
-          });
-          li.appendChild(b);
+    // Rows are built once and moved, never rebuilt: the button under the pointer stays in the document, so hosts that
+    // re-dispatch or delay the click still find it, and focus stays on it (ordering bug, Claude desktop, 2026-12-04).
+    order.forEach(function (item) {
+      var li = el("li");
+      li.dataset.item = item;
+      li.appendChild(el("span", "pos", ""));
+      li.appendChild(el("span", "txt", item));
+      [["\u2191", t.up, -1], ["\u2193", t.down, 1]].forEach(function (d) {
+        var b = el("button", "move", d[0]);
+        b.type = "button";
+        b.setAttribute("aria-label", d[1] + ": " + item);
+        b.dataset.dir = String(d[2]);
+        b.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          move(li, d[2]);
         });
-        list.appendChild(li);
+        li.appendChild(b);
+      });
+      list.appendChild(li);
+    });
+    function move(li, dir) {
+      var i = Array.prototype.indexOf.call(list.children, li), j = i + dir;
+      if (i < 0 || j < 0 || j >= list.children.length) return;
+      if (dir < 0) list.insertBefore(li, list.children[j]);
+      else list.insertBefore(li, list.children[j].nextSibling);
+      var x = order[i]; order[i] = order[j]; order[j] = x;
+      paint();
+      var b = li.querySelector('button.move[data-dir="' + dir + '"]');
+      if (b && b.disabled) b = li.querySelector("button.move:not(:disabled)");
+      if (b) b.focus({ preventScroll: true });
+    }
+    function paint() {
+      Array.prototype.forEach.call(list.children, function (li, i) {
+        li.querySelector(".pos").textContent = (i + 1) + ".";
+        li.querySelectorAll("button.move").forEach(function (b) {
+          var j = i + Number(b.dataset.dir);
+          b.disabled = j < 0 || j >= list.children.length;
+        });
       });
     }
     paint();
