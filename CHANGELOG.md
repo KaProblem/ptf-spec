@@ -104,4 +104,5 @@ before 1.0, minor versions may break compatibility.
 - `ptf-tutor` skill: a session introduces the course (goal, what the learner will be able to do, where they are) before the first step; each step starts with its objective, opens a simulator only when it helps (`use_when`, `style.explain.simulators`), says what to look for and always debriefs what the learner saw; completed steps and stations are recapped instead of restarted; explanation preferences are asked once and updated whenever the learner states them. `ptf-author` asks for objectives, an introduction and `use_when`.
 
 ### Fixed
+- `ptf-wikidata` retries requests that Wikidata turns away with 429 (rate limit) or 503, waiting for `Retry-After` (at most 60 s) or 2, 4, 8, 16 s, and `verify` paces its requests (250 ms, `PTF_WIKIDATA_PACE_MS`). The ptf-library CI had failed on every run since 2026-11-06 with "Wikidata answered 429". `PTF_WIKIDATA_URL` points the tool at another host; `test/wikidata.test.mjs` uses it with a local stand-in.
 - MCP player: host colour tokens are resolved to plain `rgb()` before they reach a simulator.
