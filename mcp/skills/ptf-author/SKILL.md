@@ -50,6 +50,14 @@ What matters is that a tutor can teach from it (SPEC.md §6.7):
 - **Levels are depths** (SPEC.md §5.2): every level covers every objective.
   Level texts are optional; each stands alone and starts with something to
   try.
+- **Terms before guesses** (SPEC.md §6.1, §6.3): list `terms.introduces`
+  and `terms.requires`. A level text names each new term in a sentence
+  before its first prediction or question uses it; the try is about a
+  relationship, never about a word. Questions use only terms the learner has
+  met. A simulator uses the elements' words in its UI and lists them in
+  `sim.json` `terms`; where it shows another word ("step size"), the level
+  texts say what it is ("the learning rate, which the simulator calls step
+  size"). `ptf-check` warns about each of these.
 - **Frontmatter**: `about` from `tools/ptf-wikidata.mjs` (never guessed),
   `use_when` on each simulator entry, `generated`, `sources`, `status:
   draft`.

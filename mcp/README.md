@@ -137,7 +137,10 @@ become `ui/update-model-context`; the two buttons send `ui/message`.
 
 `show_question` takes a question block (SPEC.md §7) from a learning element, or
 one the model writes; the server validates it against
-`schemas/question-block.schema.json`. The model fills in a known component; it
+`schemas/question-block.schema.json`. For a learner whose `preferred_lang` is not
+the element's language, the model passes `lang` and `translations` (only the
+texts, keyed by question ID); the server lays them over the element's block,
+so the answer key, objectives and misconception stay the element's. The model fills in a known component; it
 does not write UI. The card (`ui://ptf/quiz.html`) renders it in the client's
 sandbox. Every kind has a card: `multiple_choice` (one or several answers), `cloze`
 (gaps in the text), `ordering` (move items up and down), `estimate_number`

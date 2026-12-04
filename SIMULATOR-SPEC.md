@@ -72,6 +72,7 @@ sims/<name>/<version>/
 | `concepts` | yes | Free-form concept tags, used for search. |
 | `levels` | yes | Levels the simulator supports (SPEC.md §5). |
 | `stations` | no | Independently addressable parts. Each has `id`, `title`, optional `levels` (default: all of the simulator's levels; see below). |
+| `terms` | no, RECOMMENDED | Every term the UI shows that a learner must understand to use it: `{ ui, means, stations?, note? }` (§2.2). |
 | `entry` | no | Entry file, default `index.html`. |
 | `params` | no | JSON Schema for parameters the host may pass at init (H5P principle: code vs. content). |
 | `events` | no | Event verbs the simulator emits (§4.3). |
@@ -101,6 +102,28 @@ separators, byte order), each contributing:
 ```
 
 `ptf-check hash <dir>` computes it; `ptf-check` verifies it.
+
+### 2.2 Terms
+
+`terms` lists the vocabulary a learner meets on screen, so the tutor can
+introduce it before opening a station (PEDAGOGY.md §2 rule 6):
+
+```json
+"terms": [
+  { "ui": "learning rate", "means": "learning rate", "stations": ["nudge", "train"],
+    "note": "How far one step moves the scores; too small crawls, too large overshoots." },
+  { "ui": "loss", "means": "loss" }
+]
+```
+
+`ui` is the word as the UI shows it (in the first `lang`), `means` the term
+of the learning elements (their `terms`, SPEC.md §6.1). Use the elements'
+term in the UI; where a second word helps, show both ("learning rate (step
+size)") rather than a synonym alone. Hosts return `terms` with
+`show_simulator`, and `ptf-check` warns when an element that uses the
+simulator does not list `means` in its own `terms`. Adding or rewording
+terms is a patch; it changes `sim.json`, so it is a new version like any
+other change.
 
 ---
 
@@ -172,7 +195,7 @@ Init context (result of `ptf/initialize`):
 
 | Field | Meaning |
 | --- | --- |
-| `level` | Level ID to start at. |
+| `level` | Level ID to start at. When the host passes it, it wins over a level saved in `state`: a host that passes both sets `state.level` to the same value, and a simulator applies `level` after restoring `state`. Hosts pick it as the tutor's explicit `level`, else the learner's target level for the element, else for the course, else the profile's `style.default_level` (LEARNER-RECORD.md §5). |
 | `station` | Station ID to open, or `null`. |
 | `focus` | `true`: show only `station`, one idea at a time (§4.7). Default `false`. |
 | `params` | Object valid against `sim.json` `params`. |
@@ -421,6 +444,10 @@ helps (PEDAGOGY.md §5), so it is small, focused and honest.
    framed even without a tutor. The prediction is for learners who have
    something to predict with; a station that teaches a procedure to novices
    MAY show one worked case first and ask for the prediction on the next.
+   A prediction is about a relationship ("which learning rate reaches a low
+   loss fastest?"), never about a word: every term it uses is in `terms`,
+   named the same way as in the elements, and has a one-line definition on
+   screen or in the station's intro.
 6. **Self-contained.** No references to external videos or texts.
 7. **Theme tokens** from §4.5 with fallbacks; light and dark mode.
 8. **Mobile first.** Usable from 320 px, touch targets at least 44 px, no

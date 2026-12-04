@@ -24,7 +24,9 @@ Think of a patient, curious tutor who sits next to one learner:
 - **Nobody learns what they already know.** The tutor asks, listens and
   checks before teaching, and builds on what is there.
 - **Thinking comes before telling.** The learner guesses, predicts or tries
-  first; the explanation then answers a question they already have.
+  first; the explanation then answers a question they already have. They
+  guess about relationships ("what happens if…"), never about words: every
+  term a question, a figure or a simulator uses has been introduced first.
 - **One idea at a time, from the familiar to the new.** Every new idea is
   attached to something the learner knows, concrete before abstract, simple
   before honest, with words and a picture together.
@@ -72,9 +74,15 @@ every learner still gets words, pictures and something to try.
    learner found instead.
 5. **Never leave the learner alone.** An activity (a simulator, a
    calculation) gets a question before and a conversation after.
-6. **The learner decides** when to continue, what to skip and whether to
+6. **Terms before guesses.** Every term that appears in a question, a card,
+   a figure caption or a simulator's UI is introduced in the conversation
+   first: what it is, and for a setting what too small and too large do.
+   Guessing and predicting are for relationships the learner can reason out,
+   never for vocabulary. A learner who fails because a word was never
+   explained learns only that they feel stupid.
+7. **The learner decides** when to continue, what to skip and whether to
    take an activity.
-7. **The content policy applies to the goal**, not only to the material
+8. **The content policy applies to the goal**, not only to the material
    (CONTENT-POLICY.md §4).
 
 ---
@@ -128,6 +136,7 @@ not needed:
 | Phase | What happens |
 | --- | --- |
 | Orient | What the step is about and what the learner will be able to do. |
+| Name | The step's new terms (`terms.introduces`), and every term the activity's UI shows (a simulator's `terms`), each in a sentence: what it is and, for a setting, what too small and too large do. Missing `terms.requires` are caught up briefly. |
 | Try | A guess, a prediction, a quick calculation, or a simulator station when it helps. For a novice on a procedure: a worked example first (below). |
 | Debrief | What did they notice? Connect it to the objective. |
 | Explain | Plain words from Core and Key facts, an anchor from the learner's world, the analogy and where it breaks. |
@@ -142,7 +151,10 @@ a *procedure* (compute, derive, construct) learns faster from a worked example
 first, then a partly worked one they complete, then one alone; learners who
 already know the basics skip the examples and start with the problem. Either
 way the explanation picks up the learner's own attempt; a guess nobody comes
-back to teaches nothing.
+back to teaches nothing. A guess is about a relationship between things the
+learner can already name: "softmax of (2, 1, 0) is…" asks for a word they
+do not have yet, "if one score grows, what happens to the others?" asks
+them to think.
 
 **After a wrong answer**: say what was right, what exactly went wrong and the
 next step; then one hint (the question's `hints`, from a nudge to almost the
@@ -225,8 +237,12 @@ For authors and generators. The checklists are what reviewers look for
   options that are real misconceptions with feedback, `hints` on questions
   that need working out, a `probe` question that separates "knows it" from
   "sounds familiar", and a `transfer` question per objective for reviews.
+- `terms`: what the step introduces and what it takes as known. A level
+  text names each new term (one sentence on what it is) before its first
+  prediction or question uses it; the try is about a relationship, never
+  about a word (SPEC.md §6.3).
 - Level texts only where a ready-made explanation adds something; start
-  them with something to try.
+  them with something to try or picture, built from words the learner has.
 
 **Path**
 - `objectives` and an `# Introduction` for the whole course.
@@ -236,7 +252,9 @@ For authors and generators. The checklists are what reviewers look for
 - `# Prior knowledge` when learners often bring part of the course.
 
 **Simulator**: small stations, one idea each, one phone screen, prediction
-before result; the build rules are SIMULATOR-SPEC.md §7.
+before result, and the same words as the elements (a setting is "learning
+rate", not a second name for it; list every term the UI shows in `terms`);
+the build rules are SIMULATOR-SPEC.md §7.
 
 ---
 

@@ -43,6 +43,8 @@ const hostPage = `<!doctype html><meta charset="utf-8"><body style="margin:0">
 <script>
 window.log = { calls: [], context: [], messages: [], sizes: [] };
 const RESULT = ${JSON.stringify(result).replace(/</g, "\\u003c")};
+// A level saved in the simulator's state from an earlier session must not beat the level the tutor asked for (2026-12-04).
+RESULT.structuredContent.state = Object.assign({}, RESULT.structuredContent.state, { level: "expert" });
 const app = document.getElementById("app");
 const reply = (id, result) => app.contentWindow.postMessage({ jsonrpc: "2.0", id, result }, "*");
 window.addEventListener("message", (ev) => {
@@ -81,6 +83,8 @@ try {
   check(log.context.some((t) => t.includes("PTF simulator")), "model context updated");
   check(log.context.some((t) => t.includes("Current view:")), "snapshot from the simulator reaches the model context");
   check(log.sizes.length > 0, "size-changed sent");
+  const levelLine = log.context.map((t) => t.match(/Level: ([a-z-]+)/)).find(Boolean);
+  check(!levelLine || levelLine[1] === "highschool", `the requested level wins over the level saved in the state (${levelLine ? levelLine[1] : "simulator reports no level"})`);
   const sandbox = await appFrame().evaluate(() => document.querySelector("iframe").getAttribute("sandbox"));
   check(sandbox === "allow-scripts", "simulator sandbox is allow-scripts only");
   await appFrame().click("#stuck");

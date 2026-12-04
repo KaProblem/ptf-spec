@@ -132,6 +132,14 @@
     probe.style.color = value;
     return probe.style.color ? getComputedStyle(probe).color : null;
   }
+  // The level the tutor asked for wins over a level saved in the simulator's state (SIMULATOR-SPEC.md §4):
+  // simulators restore state.level after reading init.level, so the host writes it into both.
+  function withLevel(state, level) {
+    if (!state || typeof state !== "object" || Array.isArray(state) || !level) return state || null;
+    var out = {}; for (var k in state) out[k] = state[k];
+    out.level = level;
+    return out;
+  }
   function ptfTheme() {
     var vars = (host.context.styles && host.context.styles.variables) || {};
     var mode = host.context.theme === "dark" ? "dark" : "light", tokens = {};
@@ -192,7 +200,7 @@
       srcdoc: html,
       title: s.title,
       init: { level: launch.level || null, station: launch.station || null, focus: launch.focus === true, params: launch.params || {},
-        locale: host.context.locale || null, theme: ptfTheme(), state: launch.state || null,
+        locale: host.context.locale || null, theme: ptfTheme(), state: withLevel(launch.state, launch.level),
         prefs: launch.prefs || {} },
       onReady: updateModelContext,
       onEvent: onSimEvent,

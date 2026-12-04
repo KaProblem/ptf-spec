@@ -1,5 +1,5 @@
 {
-  "description": "Two copies of one record (a laptop and a web host) changed independently, then synced. Every host that merges device_a and device_b by event id must derive `expected` (LEARNER-RECORD.md §9). Also: one wrong answer makes a misconception suspected, a second one open; a correct answer given after the solution was shown is no evidence for a completion (LEARNER-RECORD.md §5, §6).",
+  "description": "Two copies of one record (a laptop and a web host) changed independently, then synced. Every host that merges device_a and device_b by event id must derive `expected` (LEARNER-RECORD.md §9). Also: one wrong answer makes a misconception suspected, a second one open; a correct answer given after the solution was shown is no evidence for a completion (LEARNER-RECORD.md §5, §6). A `level_changed` whose object is the path sets the course's target level, not an element's (LEARNER-RECORD.md §5).",
   "device_a": [
     {
       "id": "01JC0000000000000000000000",
@@ -133,6 +133,16 @@
         ],
         "misconception": "counting-skips"
       },
+      "context": {
+        "path": "ptf:path/demo/count-to-ten"
+      }
+    },
+    {
+      "id": "01JC0000000000000000000017",
+      "at": "2026-11-02T12:20:00Z",
+      "verb": "level_changed",
+      "object": "ptf:path/demo/count-to-ten",
+      "level": "highschool",
       "context": {
         "path": "ptf:path/demo/count-to-ten"
       }
@@ -354,8 +364,9 @@
       "ptf:path/demo/count-to-ten": {
         "status": "active",
         "started": "2026-11-01T10:00:00Z",
-        "last_activity": "2026-11-02T12:10:00Z",
-        "last_note": null
+        "last_activity": "2026-11-02T12:20:00Z",
+        "last_note": null,
+        "target_level": "highschool"
       }
     },
     "rejected": [

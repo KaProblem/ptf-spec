@@ -88,6 +88,35 @@
       },
       "description": "What the learner can do after this step, as checkable statements with a stable ID that questions and completions refer to (SPEC.md §6.1)."
     },
+    "terms": {
+      "type": "object",
+      "description": "Vocabulary of the step (SPEC.md §6.1): the terms it introduces, which the tutor explains before any question, guess or simulator uses them, and the terms it takes as known from earlier steps.",
+      "properties": {
+        "introduces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "A term as the learner meets it, lowercase singular unless it is a name (\"logit\", \"learning rate\")."
+          },
+          "uniqueItems": true,
+          "description": "Terms this element defines for the learner."
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "A term as the learner meets it, lowercase singular unless it is a name (\"logit\", \"learning rate\")."
+          },
+          "uniqueItems": true,
+          "description": "Terms the learner must already know; an element in `requires` (or general knowledge) introduces them."
+        }
+      },
+      "additionalProperties": true
+    },
     "tags": {
       "type": "array",
       "items": {
