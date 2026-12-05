@@ -16,7 +16,7 @@
       "title": "Demo bundle",
       "summary": "The smallest useful PTF bundle, used by the tests.",
       "path": "bundles/demo",
-      "digest": "sha256-MlR2QEfZDGzMVb59ll6ucT6EqxcIzzaGbTSoINRIl/Y="
+      "digest": "sha256-yTqneeWJ5Z+KoYxUU1+ZNphK40hG1j2QnhqyH5RpPYE="
     },
     {
       "kind": "sim",
