@@ -204,9 +204,22 @@
   }).observe(document.documentElement);
 
   // ---------- talking to the tutor ----------
+  // The misconception a wrong choice shows (SPEC.md §7): the one the picked wrong option names. The question's own
+  // `misconception` stands for a wrong pick only when the question has a single wrong option, so it cannot be
+  // booked for a distractor that shows something else.
+  function choiceMisconception(q, picked) {
+    var wrongPicks = picked.filter(function (o) { return !o.correct; });
+    for (var i = 0; i < wrongPicks.length; i++) if (wrongPicks[i].misconception) return wrongPicks[i].misconception;
+    if (!q.misconception) return null;
+    var wrong = q.options.filter(function (o) { return !o.correct; });
+    if (wrong.length === 1 && !wrong[0].misconception && wrongPicks.length) return q.misconception;
+    return null;
+  }
   function record(result, q) {
     var object = (data.objects && data.objects[q.id]) || (q === data.question ? data.object : null);
     if (!object) return;
+    // The question's objectives travel with the answer, so a tutor's own question counts as evidence too.
+    if (q.objectives && q.objectives.length && !result.objectives) result.objectives = q.objectives.slice(0, 20);
     callTool("ptf_record_event", { verb: "answered", object: object, level: q.level, result: result, via: "quiz" })
       .catch(function () { /* recording is best effort */ });
   }
@@ -434,7 +447,10 @@
       actions.appendChild(res);
       showExplanation(main, q);
       var result = { correct: ok, response: picked.join(" | ").slice(0, 2000) };
-      if (!ok && q.misconception) result.misconception = q.misconception;
+      if (!ok) {
+        var mis = choiceMisconception(q, options.filter(function (o, i) { return buttons[i].getAttribute("aria-pressed") === "true"; }));
+        if (mis) result.misconception = mis;
+      }
       record(result, q);
       answered(q, t.msgChoice(q.question, picked.join(", "), ok)).catch(function () {});
     });

@@ -103,6 +103,21 @@ test("show_question serves library questions and validates ad-hoc ones", async (
   assert.match(own.content[0].text, /Rubric:\n- Mentions how many/);
   assert.equal(own.structuredContent.object, null);
 
+  // A tutor's own question for an element names the element's objectives, so its answer counts as evidence (2026-12-05).
+  const mc = { kind: "multiple_choice", id: "own", level: "child", question: "After 2?", explanation: "One more.",
+    options: [{ text: "3", correct: true, feedback: "Yes." }, { text: "4", correct: false, feedback: "No." }, { text: "2", correct: false, feedback: "No." }] };
+  const noObj = await client.callTool({ name: "show_question", arguments: { element: "ptf:el/demo/counting", question: mc } });
+  assert.ok(noObj.isError);
+  assert.match(noObj.content[0].text, /Name the objectives your question checks \(objectives: one or more of count, next-one\)/);
+  const wrongObj = await client.callTool({ name: "show_question", arguments: { element: "ptf:el/demo/counting", question: { ...mc, objectives: ["nope"] } } });
+  assert.ok(wrongObj.isError);
+  assert.match(wrongObj.content[0].text, /has no objective nope/);
+  const warm = await client.callTool({ name: "show_question", arguments: { element: "ptf:el/demo/counting", question: { ...mc, purpose: "warmup" } } });
+  assert.ok(!warm.isError, warm.content[0].text);
+  const withObj = await client.callTool({ name: "show_question", arguments: { element: "ptf:el/demo/counting", question: { ...mc, objectives: ["next-one"] } } });
+  assert.ok(!withObj.isError, withObj.content[0].text);
+  assert.equal(withObj.structuredContent.object, "ptf:el/demo/counting#own");
+
   const bad = await client.callTool({ name: "show_question", arguments: { question: { kind: "multiple_choice", id: "x", level: "child",
     question: "?", options: [{ text: "a", correct: false, feedback: "f" }], explanation: "e" } } });
   assert.ok(bad.isError);
@@ -179,7 +194,7 @@ test("reports completed simulator stations so the tutor does not restart them", 
   assert.deepEqual(ans.event.result.objectives, ["count", "next-one"], "objectives come from the question block");
   const done = json(await client.callTool({ name: "record_progress", arguments: { verb: "completed", object: "ptf:el/demo/counting", level: "child" } }));
   assert.deepEqual(done.event.result.evidence, [ans.event.id]);
-  assert.equal(done.event.context.version, "0.6.0");
+  assert.equal(done.event.context.version, "0.6.1");
   assert.equal(done.event.context.catalog, "org.example.minimal-library");
   await client.callTool({ name: "record_progress", arguments: { verb: "deeper", object: "ptf:el/demo/counting", level: "highschool" } });
   const l = json(await client.callTool({ name: "get_learner", arguments: { course: "ptf:path/demo/count-to-ten" } }));
