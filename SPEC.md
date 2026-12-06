@@ -217,6 +217,12 @@ tutor MAY teach an element at a level it does not list, from its Core, Key
 facts and Misconceptions, when the learner's prior knowledge carries it, and
 goes to the prerequisites when it does not.
 
+The same holds for a whole course. A bundle or a path covers the levels its
+author wrote and checked it for, and **one level is a complete course**;
+nothing requires every element, simulator or course to exist at every
+level. A simulator lists the levels it suits and looks the same at each of
+them (SIMULATOR-SPEC.md §7 rule 4).
+
 ### 5.2 Levels are depths, not parts
 
 A level says **how deep** a concept is taught, never **which part** of it.
@@ -226,8 +232,9 @@ that depth and never needs another level to finish it.
 - Every level covers the Core, every objective and the central
   misconceptions. Higher levels add terms, formulas, limits and harder
   tasks; they MUST NOT carry a piece of the concept the lower levels lack.
-- Each level text and each simulator station stands on its own at its level
-  (§6.3, SIMULATOR-SPEC.md §2).
+- Each level text stands on its own at its level (§6.3). A simulator is the
+  same experiment at every level it lists; the depth around it comes from
+  the tutor and the level text (SIMULATOR-SPEC.md §7 rule 4).
 - Concepts that build on each other are separate elements joined by
   `requires`, not levels of one element.
 
