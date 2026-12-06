@@ -417,6 +417,10 @@ primary concept. Order of learning still comes from `requires`.
 | Level texts, `# Introduction`, `# Examples`, questions, figures, simulators, code | **Offers.** The tutor uses, adapts or replaces them for this learner. |
 | Everything else: order, words, pace, medium, which questions | **The tutor's judgment**, guided by PEDAGOGY.md and the learner's profile. |
 
+The material supports the learner; it is not a script. What the learner
+explains, asks or objects to is answered before the next planned item
+(PEDAGOGY.md §2 rule 9).
+
 When these meet, this order wins: the content policy and the learner's
 safety; then the binding content; then the learner's explicit choices (they
 may always stop, skip ahead or decline an activity); then tutor notes; then
