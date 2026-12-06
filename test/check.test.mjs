@@ -40,6 +40,23 @@ test("detects forbidden APIs and integrity drift in simulators", () => {
   assert.match(r.stdout, /integrity mismatch/);
 });
 
+test("checks misconceptions on options", () => {
+  const lib = copyExample();
+  const el = join(lib, "bundles/demo/elements/counting.md");
+  let text = readFileSync(el, "utf8");
+  text = text.replace('"feedback": "That skips 7. Every number comes exactly once.", "misconception": "counting-skips"',
+    '"feedback": "That skips 7. Every number comes exactly once.", "misconception": "nope"');
+  writeFileSync(el, text);
+  let r = run(lib);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /option misconception "nope" is not defined/);
+  // Only the question names it, and there are two wrong options: the card cannot book it (2026-12-05).
+  text = text.replace(', "misconception": "nope"', "");
+  writeFileSync(el, text);
+  r = run(lib);
+  assert.match(r.stdout, /1 multiple_choice question\(s\) \(q2\) name a question-level `misconception`/);
+});
+
 test("detects broken content references", () => {
   const lib = copyExample();
   const el = join(lib, "bundles/demo/elements/counting.md");

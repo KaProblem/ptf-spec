@@ -210,7 +210,9 @@ server.registerTool("show_question", {
     element: z.string().regex(/^ptf:el\//).optional().describe("Learning element the question belongs to; answers count towards its mastery"),
     question_id: z.string().optional().describe("ID of a question block in the element"),
     question_ids: z.array(z.string()).min(1).max(15).optional().describe("Several question IDs of the element, shown together in one card (they must share the same media, or have none)"),
-    question: z.record(z.string(), z.unknown()).optional().describe("A question block you wrote, e.g. {kind: multiple_choice, id, level, question, options[{text, correct, feedback}], explanation}"),
+    question: z.record(z.string(), z.unknown()).optional().describe("A question block you wrote, e.g. {kind: multiple_choice, id, level, objectives[], question, " +
+      "options[{text, correct, feedback, misconception}], explanation}. With `element`, `objectives` are IDs of the element's objectives " +
+      "(required unless purpose is warmup), so the answer counts as evidence; a wrong option's `misconception` is an ID from the element's Misconceptions."),
     lang: z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/).optional().describe("Language of the texts on the card (BCP 47). With question_id(s): the language of `translations`"),
     translations: z.record(z.string(), z.record(z.string(), z.unknown())).optional().describe(
       "Your translation of element questions into the learner's language, keyed by question ID. Only texts: question, instruction, intro, " +
@@ -248,6 +250,7 @@ server.registerTool("show_question", {
     const errors = questionErrors(q);
     if (errors.length) throw new Error(`Not a valid PTF question block${qs.length > 1 ? ` (${q.id})` : ""}: ${errors.join("; ")}`);
   }
+  if (question && element) ownQuestionObjectives(question, element, elementInfo(element)?.objectives ?? []);
   const mediaIds = [...new Set(qs.map((q) => q.media ?? null))];
   if (mediaIds.length > 1) throw new Error(`Questions in one card must share the same media; got ${mediaIds.map((m) => m ?? "none").join(", ")}.`);
   let hit = null;
@@ -286,6 +289,20 @@ server.registerTool("show_question", {
     ...(hit ? { media: mediaCard(hit, plays) } : {}) };
   return { content: [text(lines.join("\n"))], structuredContent, ...(hit ? { _meta: { "ptf/transcript": hit.transcript } } : {}) };
 }));
+
+/**
+ * A tutor's own question for an element: the card records its answer with the question's `objectives`, so they
+ * must be the element's. A check without objectives would be no evidence for `completed` (LEARNER-RECORD.md §5).
+ */
+function ownQuestionObjectives(q, element, known) {
+  const objectives = [q.objectives ?? []].flat();
+  const unknown = objectives.filter((o) => !known.includes(o));
+  if (unknown.length) throw new Error(`${element} has no objective ${unknown.join(", ")}. Its objectives: ${known.join(", ") || "none"}.`);
+  if (!objectives.length && known.length && (q.purpose ?? "check") !== "warmup") {
+    throw new Error(`Name the objectives your question checks (objectives: one or more of ${known.join(", ")}), so the answer counts ` +
+      "as evidence for the element. Only a warmup question (purpose: warmup) needs none.");
+  }
+}
 
 const sameLang = (a, b) => String(a).toLowerCase().split("-")[0] === String(b).toLowerCase().split("-")[0];
 
@@ -591,7 +608,8 @@ server.registerTool("ptf_record_event", {
   inputSchema: {
     verb: z.string(), object: z.string(), level: LEVEL.optional(), element: z.string().optional(),
     result: z.object({ correct: z.boolean().optional(), score: z.number().min(0).max(1).optional(),
-      response: z.string().max(2000).optional(), misconception: z.string().max(100).optional() }).optional(),
+      response: z.string().max(2000).optional(), misconception: z.string().max(100).optional(),
+      objectives: z.array(z.string().max(100)).max(20).optional() }).optional(),
     via: z.enum(["simulator", "quiz", "figure", "media"]).optional(),
   },
   _meta: APP_ONLY,

@@ -39,7 +39,9 @@ What matters is that a tutor can teach from it (SPEC.md §6.7):
 - **Questions**: a few good ones; every `check` and `probe` question names
   the `objectives` it checks, and every objective has one at every level
   (`ptf-check` lists the gaps); wrong
-  options are misconceptions with feedback; one `probe` question that sorts
+  options are misconceptions with feedback, and each wrong option names
+  its own `misconception` (a question-level one is booked only when there is
+  a single wrong option); one `probe` question that sorts
   "knows it" from "sounds familiar"; `hints` (one to three, from a nudge to
   almost the answer) on questions that need working out; a `transfer`
   question per objective for reviews.

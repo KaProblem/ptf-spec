@@ -34,7 +34,7 @@ const choice = await show({ element: "ptf:el/demo/counting", question_id: "q2" }
 const freeText = await show({ question: { kind: "free_text", id: "why", level: "child", question: "Why do we count?", explanation: "To know how many." } });
 const guessNext = await show({ element: "ptf:el/demo/counting", question_id: "q1" });
 const estimate = await show({ element: "ptf:el/demo/counting", question_id: "q3" });
-const cloze = await show({ element: "ptf:el/demo/counting", question: { kind: "cloze", id: "c1", level: "child",
+const cloze = await show({ element: "ptf:el/demo/counting", question: { kind: "cloze", id: "c1", level: "child", objectives: ["next-one"],
   text: "After 3 comes {{1}}, after 9 comes {{2}}.", gaps: [{ answer: "4", accepted: ["four"] }, { answer: "10", accepted: ["ten"] }],
   explanation: "Always one more." } });
 const ordering = await show({ question: { kind: "ordering", id: "o1", level: "child", instruction: "Smallest first.",
@@ -101,11 +101,25 @@ try {
   check(rec && rec.arguments.object === "ptf:el/demo/counting#q2" && rec.arguments.result.correct === false &&
     rec.arguments.result.misconception === "counting-skips" && rec.arguments.via === "quiz", "wrong answer recorded with its misconception");
   check(log.messages.length === 1 && /Meine Antwort .*: 8 \(falsch\)/.test(log.messages[0]), `answer sent to the chat (${log.messages[0]})`);
+  check(rec && JSON.stringify(rec.arguments.result.objectives) === '["count","next-one"]', "element question records its objectives");
   check(/every number comes exactly once/i.test(await appFrame().locator(".opt.wrong").innerText()), "feedback of the picked option is shown");
   check((await appFrame().locator(".opt.right").count()) === 1, "correct option is marked");
   check(/always one more/.test(await appFrame().locator(".explain").innerText()), "explanation is shown");
   check(log.sizes.length > 0, "size-changed sent");
   if (process.env.PTF_SCREENSHOT) await page.screenshot({ path: process.env.PTF_SCREENSHOT });
+
+  // Regression (2026-12-05): a wrong option without its own misconception books none, not the question's one.
+  current = choice;
+  await page.goto(hostUrl);
+  await page.waitForTimeout(300);
+  await appFrame().waitForSelector(".opt", { timeout: 5000 });
+  await appFrame().locator(".opt", { hasText: /^6$/ }).click();
+  await appFrame().click("button.primary");
+  await waitFor(() => window.log.messages.length > 0);
+  log = await page.evaluate(() => window.log);
+  const other = log.calls.find((c) => c.name === "ptf_record_event");
+  check(other && other.arguments.result.correct === false && other.arguments.result.misconception === undefined,
+    "a wrong option that names no misconception books none");
 
   // free text: answer goes to the chat, nothing is recorded by the card
   current = freeText;
@@ -169,6 +183,8 @@ try {
   ({ log, ev } = await answered());
   check(ev && ev.arguments.object === "ptf:el/demo/counting#c1" && ev.arguments.result.correct === false &&
     ev.arguments.result.response === "Four | 11", "cloze checks each gap and records the answers");
+  // Regression (2026-12-05): the tutor's own question for an element lost its objectives, so completed was rejected.
+  check(ev && JSON.stringify(ev.arguments.result.objectives) === '["next-one"]', "own question for an element records its objectives");
   check((await appFrame().locator(".cloze input.right").count()) === 1 && /10/.test(await appFrame().locator(".fix").innerText()), "cloze marks gaps and shows the right word");
 
   // ordering: shuffled, then moved into the right order

@@ -55,7 +55,7 @@ media:
     levels: [child]
     use_when: the learner should count from listening, without seeing the apples
 status: draft
-version: 0.6.0
+version: 0.6.1
 license: CC-BY-SA-4.0
 ---
 
@@ -110,7 +110,7 @@ adding one each time, so every number from 17 to 42 is counted exactly once:
   "question": "You count 5, 6, … Which number comes after 6?",
   "options": [
     { "text": "7", "correct": true, "feedback": "Yes: 6 plus one is 7." },
-    { "text": "8", "correct": false, "feedback": "That skips 7. Every number comes exactly once." },
+    { "text": "8", "correct": false, "feedback": "That skips 7. Every number comes exactly once.", "misconception": "counting-skips" },
     { "text": "6", "correct": false, "feedback": "6 is the number you are at. Add one more." }
   ],
   "explanation": "When you count, the next number is always one more."

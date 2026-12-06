@@ -190,7 +190,8 @@ level", the tutor records `level_changed` with the path as object.
 ## 6. Misconceptions and the estimate
 
 **Misconceptions.** A wrong answer that names a misconception makes it
-*suspected* for that element; a second wrong answer naming it, with no
+*suspected* for that element (for a choice question: the misconception of
+the option the learner picked, SPEC.md §7); a second wrong answer naming it, with no
 correct answer on it in between, makes it *open*. A correct answer that names
 it clears both. One wrong option is a hint, not a diagnosis: the tutor asks
 once more before it treats the misconception as the learner's. Both lists are

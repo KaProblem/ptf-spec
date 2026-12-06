@@ -449,6 +449,7 @@ function checkBundle(bundleDir, simIndex, codeIndex = {}) {
     const checkLevels = new Set();
     const covered = new Set();   // "<level> <objective>"
     const questions = new Map();
+    const unplacedMis = [];   // choice questions whose misconception no wrong option carries
     for (const m of fm.body.matchAll(/```ptf-question\s*\n([\s\S]*?)```/g)) {
       let q;
       try { q = JSON.parse(m[1]); } catch (e) { err(f, `ptf-question block is not valid JSON: ${e.message}`); continue; }
@@ -463,6 +464,15 @@ function checkBundle(bundleDir, simIndex, codeIndex = {}) {
       for (const o of q.objectives ?? []) if (!objIds.has(o)) err(where, `objective "${o}" is not an objective id of this element`);
       if (q.level && !(d.levels ?? []).includes(q.level)) warn(where, `question level "${q.level}" is not in the element's levels`);
       if (q.misconception && !misIds.has(q.misconception)) err(where, `misconception "${q.misconception}" is not defined under # Misconceptions`);
+      for (const o of Array.isArray(q.options) ? q.options : []) {
+        if (!o?.misconception) continue;
+        if (o.correct) warn(where, `option "${String(o.text).slice(0, 40)}" is correct but names misconception "${o.misconception}"; only a wrong pick shows one`);
+        if (!misIds.has(o.misconception)) err(where, `option misconception "${o.misconception}" is not defined under # Misconceptions`);
+      }
+      if (q.kind === "multiple_choice" && q.misconception && Array.isArray(q.options)) {
+        const wrong = q.options.filter((o) => !o?.correct);
+        if (wrong.length > 1 && !wrong.some((o) => o?.misconception)) unplacedMis.push(q.id ?? "?");
+      }
       if (q.media && !mediaIds.has(q.media)) err(where, `media "${q.media}" is not in the element's \`media\` list (SPEC.md §6.9)`);
       if (q.plays && !q.media) warn(where, "`plays` without `media` has no effect");
       if (q.kind === "cloze" && q.text && q.gaps) {
@@ -471,6 +481,11 @@ function checkBundle(bundleDir, simIndex, codeIndex = {}) {
       }
     }
 
+    if (unplacedMis.length) {
+      warn(f, `${unplacedMis.length} multiple_choice question(s) (${unplacedMis.slice(0, 5).join(", ")}${unplacedMis.length > 5 ? ", …" : ""}) ` +
+        "name a question-level `misconception` but have several wrong options and none names it; a card books it for no wrong pick. " +
+        "Put `misconception` on the wrong option that shows it (SPEC.md §7)");
+    }
     checkAnswers(bundleDir, rel, f, questions);
     checkTerms(f, d, fm.body, questions, simIndex);
 

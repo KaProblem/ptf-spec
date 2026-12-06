@@ -546,14 +546,14 @@ Library questions are reviewed examples; a tutor MAY ask its own.
 | `level` | yes | Level ID. |
 | `purpose` | no | `warmup` (guess before learning), `check` (default: tests an objective), `transfer` (apply in a new situation), `probe` (sorts "knows it" from "sounds familiar" before a course; also counts as a `check`). |
 | `objectives` | for `check`, `probe` | IDs of the element's objectives the question checks. |
-| `misconception` | no | The misconception ID it targets. |
+| `misconception` | no | The misconception ID it targets. On a `multiple_choice` question it is booked for a wrong pick only when the question has a single wrong option; otherwise name it on the option (below). |
 | `hints` | no | One to three hints, from a nudge to almost the answer, given one at a time after a wrong or missing answer and before the solution. |
 | `media`, `plays` | no | ID of an entry in the element's `media` played with the question, and how often it may be played (§6.9). |
 | `explanation` | yes | Why the answer is right, shown afterwards. |
 
 | Kind | Learner does | Specific fields |
 | --- | --- | --- |
-| `multiple_choice` | Picks one or more options | `question`, `options[{text, correct, feedback}]` (3 to 5) |
+| `multiple_choice` | Picks one or more options | `question`, `options[{text, correct, feedback, misconception}]` (3 to 5) |
 | `guess_next` | Guesses the next character, word or number | `intro`, `prefix`, `answer`, `accepted[]`, `hint` |
 | `cloze` | Fills 2 to 5 gaps `{{1}}` … | `text`, `gaps[{answer, accepted[]}]` |
 | `estimate_number` | Estimates a value | `question`, `answer`, `tolerance` (absolute, in the unit of `answer`), `unit`, `scale` |
@@ -567,8 +567,14 @@ A question SHOULD use only terms the learner has met: the element's
 question asks about a relationship, not about a term the step has not
 introduced yet. Every objective SHOULD have a `check` or `probe` question at every level
 of the element; `ptf-check` lists the gaps. A tutor's own questions name
-objectives the same way when it records the answer. Wrong options SHOULD be
-real misconceptions with `feedback`.
+objectives the same way: a question it shows for an element carries the
+element's objective IDs in `objectives`, and the card records them with the
+answer. Wrong options SHOULD be real misconceptions with `feedback`, and a
+wrong option SHOULD name the misconception it shows in its own
+`misconception`. A wrong answer is booked with the misconception of the
+option the learner picked, never with one that belongs to another option; a
+pick whose option names none books no misconception, so the tutor judges
+from the chosen answer.
 
 After a wrong answer the feedback names what was right, what exactly went
 wrong and the next step; then comes a hint and a new attempt, and only then
@@ -583,7 +589,8 @@ the solution. An answer given after the solution was shown is recorded with
   "question": "The scores are [2, 1, 0]. What is true after softmax?",
   "options": [
     { "text": "The values add up to 1", "correct": true, "feedback": "Yes, softmax normalises." },
-    { "text": "The smallest value becomes 0", "correct": false, "feedback": "No: e^0 = 1, so it stays positive." },
+    { "text": "The smallest value becomes 0", "correct": false, "feedback": "No: e^0 = 1, so it stays positive.",
+      "misconception": "softmax-makes-zeros" },
     { "text": "The order of the values can change", "correct": false, "feedback": "No: softmax keeps the order." }
   ],
   "explanation": "Softmax computes e^x for each score and divides by the sum."
