@@ -26,6 +26,53 @@ question blocks, figures, simulators and code labs.
 
 MUST, SHOULD and MAY are used as in RFC 2119.
 
+PTF is more than a file format; the documents cover four layers, and an
+implementation may adopt them one by one:
+
+| Layer | Says | Documents |
+| --- | --- | --- |
+| Content format | What authors write and tools check | SPEC.md, SIMULATOR-SPEC.md §1 to §3 and §6 to §8, CODE-SPEC.md §1 to §4, §6, §7, schemas |
+| Host behaviour | What software that presents content must do | SIMULATOR-SPEC.md §4 and §5, CODE-SPEC.md §5, LEARNER-RECORD.md, CATALOG.md |
+| Tutor behaviour | How the model teaches | PEDAGOGY.md, SPEC.md §6.7 |
+| Library rules | What a shared library accepts | CONTENT-POLICY.md |
+
+Operations are named after the tools of the reference host (the MCP server
+in `mcp/`); other hosts MAY name them differently. A host gives the tutor
+PEDAGOGY.md, or its own text with the same rules, before teaching starts
+(the MCP server ships it as the tutor skill; a remote host can serve it through a tool).
+
+---
+
+## 0. Why PTF
+
+A language model is a patient tutor: it explains the same thing ten times in
+ten ways and never tires. Left alone it has two weaknesses. Every learner has
+to tell it again *how* to teach, and nothing grounds *what* it teaches: which
+facts must be right, which mistakes learners usually make, which exercise or
+simulation is known to work, what comes first and what a topic requires.
+
+PTF closes both gaps. PEDAGOGY.md fixes the teaching method once, from
+well-replicated learning research, so the learner does not have to prompt it.
+The content gives the tutor reviewed material to stand on: objectives, key
+facts, misconceptions, checked questions, figures, simulators, paths and
+prerequisites. An author who writes to the format gets a course that any PTF
+host can teach, and a learner who sees "PTF" on a course can expect:
+
+1. **It is about you.** The tutor asks what you already know, never
+   re-teaches it, explains at your depth and in a different way when the
+   first one did not work.
+2. **You know where you are going**: what a course and each step are about
+   and what you will be able to do afterwards.
+3. **You think before you are told**, with words that were explained first.
+4. **The facts and numbers are checked**, and each file says who wrote it
+   and whether a person has reviewed it.
+5. **Done means shown.** A step counts when you answered correctly, not
+   when you clicked through or said "got it"; and what you learned comes
+   back in short reviews.
+6. **You decide and you own the record**: skip, stop, go deeper; your
+   progress is yours to see, export and delete, and is shared only when you
+   agree.
+
 ---
 
 ## 1. Design goals
@@ -34,8 +81,10 @@ MUST, SHOULD and MAY are used as in RFC 2119.
    the tutor decides *how* for each learner (§6.7). Ready-made texts,
    questions and simulators are offers.
 2. **Plain files.** Readable without tools, diffable in Git, portable.
-3. **Agent-written, human-reviewed.** Provenance and review status are part
-   of every file (from OKF).
+3. **Agent-written, checked, review status visible.** Every file says who
+   generated it and whether a person has reviewed it (from OKF). Automated
+   checks gate what is shared; `status` says how far a file has come (§6.1),
+   and hosts SHOULD show it to the learner.
 4. **Self-contained.** Learner-facing content never assumes the learner has
    seen its sources (a video, a paper). Sources are grounding only.
 5. **Reproducible interactivity.** Simulators and code labs are immutable,
@@ -43,7 +92,8 @@ MUST, SHOULD and MAY are used as in RFC 2119.
 6. **The learner owns their data.** Progress stays with the learner's host
    unless a course says otherwise and the learner agrees (LEARNER-RECORD.md).
 
-PTF is not a runtime or an LMS, and it does not replace assessment standards
+PTF does not prescribe a runtime or an LMS: it says what hosts and tutors
+must do, not how they are built. It does not replace assessment standards
 such as IMS QTI; its question blocks are small and convertible.
 
 ---
@@ -80,6 +130,7 @@ library/
     log.md                # optional: OKF update history
     ptf.lock              # optional: pinned simulator and lab versions (§9)
     elements/<name>.md    # type: Learning Element
+    questions/<name>.json # optional: more question blocks for elements/<name>.md (§7)
     checks/<name>.js      # answer checks for elements/<name>.md (§7.1)
     figures/<id>.svg      # optional: figures (§6.8), translations <id>.<lang>.svg
     figures/src/          # optional: the scripts that generate the figures
@@ -129,22 +180,42 @@ The body lists the bundle's paths and elements (OKF §8).
 Names match `^[a-z0-9][a-z0-9-]*$`. Personal forks MAY use a scope:
 `ptf:sim/@<scope>/<name>`.
 
+### 4.1 `ptf_version`
+
+`ptf_version` in a file names the version of the document that defines that
+file, not one version of everything: SPEC.md for bundles, elements and
+paths, LEARNER-RECORD.md for the profile and `mastery.json`. Simulators,
+code labs and catalogs carry `ptf_sim`, `ptf_code` and `ptf_catalog` in the
+same way. PEDAGOGY.md and CONTENT-POLICY.md are versioned as texts only.
+
 ---
 
 ## 5. Levels
 
 ### 5.1 Default levels
 
-| Rank | ID | Audience | Style |
-| --- | --- | --- | --- |
-| 1 | `child` | About 7 to 10 years | Pictures, everyday analogies, no formulas |
-| 2 | `highschool` | Secondary school | Intuition, simple numbers, school math |
-| 3 | `college` | Undergraduates, practitioners | Formulas, code, derivations |
-| 4 | `expert` | Graduate students, professionals | Limits, variants, current research |
+A level names a **depth of treatment**, not the learner's age. The IDs are
+named after where that depth is typical; an adult new to a subject may well
+start at `child` or `highschool`. Age and tone come from the learner's
+profile (`age_band`, `style`; LEARNER-RECORD.md §3), so the same depth
+sounds different for a ten-year-old and for an adult.
 
-An element lists in `levels` the levels its texts and questions were written
-and checked for; at least one, SHOULD be two adjacent ones. A tutor MAY teach
-an element at another level from its Core, Key facts and Misconceptions.
+| Rank | ID | Depth | Typical for | Style |
+| --- | --- | --- | --- | --- |
+| 1 | `child` | First intuition | Children of about 7 to 10; anyone meeting the idea for the first time | Pictures, everyday analogies, no formulas |
+| 2 | `highschool` | Working understanding | Secondary school | Intuition, simple numbers, school math |
+| 3 | `college` | Formal | Undergraduates, practitioners | Formulas, code, derivations |
+| 4 | `expert` | Frontier | Graduate students, professionals | Limits, variants, current research |
+
+**An element offers only the depths that make sense for its concept.** It
+lists in `levels` the levels its texts and questions were written and
+checked for: at least one, usually two adjacent ones, rarely all four.
+Gradient descent has no honest `child` level, because it stands on ideas
+(a slope, a function) that depth does not have; what a learner at that depth
+needs is the elements it `requires`, not a thinned-out version of it. A
+tutor MAY teach an element at a level it does not list, from its Core, Key
+facts and Misconceptions, when the learner's prior knowledge carries it, and
+goes to the prerequisites when it does not.
 
 ### 5.2 Levels are depths, not parts
 
@@ -234,7 +305,9 @@ license: CC-BY-SA-4.0
 ---
 ```
 
-- `objectives`: two to four things the learner can *do* afterwards, written
+- `objectives`: RECOMMENDED for a `draft`, REQUIRED with IDs for a
+  `reviewed` or `proven` element, because completion on evidence
+  (LEARNER-RECORD.md §5) rests on them. Two to four things the learner can *do* afterwards, written
   so a question can check them ("explain why…", "predict…", "compute…"),
   each with a stable `id`. They are the target of the step: questions name
   the objectives they check (§7), and a completion names the objectives the
@@ -263,9 +336,12 @@ license: CC-BY-SA-4.0
 - `use_when`: one line on when a simulator helps, so the tutor can decide
   whether to open it at all. `role` (`explore`, `practice`, `check`) MAY add
   how it is meant to be used.
-- `status`: `draft` (not reviewed), `reviewed` (a human checked it),
-  `proven` (reserved: learner data shows it works, §10), `deprecated` (kept
-  for reproducibility; `superseded_by` SHOULD name the replacement).
+- `status`: three steps of trust and one of retirement. `draft`: passed the
+  automated checks, no person has vouched for it; this is how content
+  enters a shared library (CONTENT-POLICY.md §2). `reviewed`: a person
+  checked it and is named in `verified`. `proven`: reserved; aggregated
+  learner data shows it works (§10). `deprecated`: kept for
+  reproducibility; `superseded_by` SHOULD name the replacement.
 
 The schema is [schemas/learning-element.schema.json](schemas/learning-element.schema.json).
 Unknown keys MUST be preserved and MUST NOT cause rejection (OKF).
@@ -646,7 +722,9 @@ suggest a route of courses to a goal.
 ### 8.4 Completion
 
 A course is completed when every step that is not `optional` has a
-completion at some level; skipped steps do not count (LEARNER-RECORD.md §5).
+completion at some level; skipped steps do not count. This is always derived
+from the steps' completions: no event declares a course completed
+(LEARNER-RECORD.md §5).
 
 ---
 
@@ -690,7 +768,8 @@ A PTF v0.1 bundle is conformant if:
 1. It is a conformant OKF v0.2 bundle.
 2. `index.md` has `type: Bundle` and `ptf_version`.
 3. Every learning element validates against its schema and has `# Core` and
-   `# Misconceptions`.
+   `# Misconceptions`; one with `status: reviewed` or `proven` has
+   `objectives`, each with an `id`.
 4. Every `ptf-question` block validates against its schema.
 5. Every answer check in `checks/` agrees with its question block (§7.1).
 6. Every `simulators[].ref` and `code[].ref` resolves to an existing version,

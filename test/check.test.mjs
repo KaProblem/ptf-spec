@@ -66,6 +66,11 @@ test("warns about elements without objectives and checks their shape", () => {
   assert.match(r.stdout, /no `objectives`/);
   writeFileSync(el, src.replace(/objectives:\n((?:  - |    ).*\n)+/, "objectives: []\n"));
   assert.equal(run(lib).status, 1);
+  // A reviewed element needs objectives with ids: an error, not a warning.
+  writeFileSync(el, noObjectives.replace(/^status: draft$/m, "status: reviewed"));
+  const reviewed = run(lib);
+  assert.equal(reviewed.status, 1, reviewed.stdout);
+  assert.match(reviewed.stdout, /status reviewed needs `objectives` with ids/);
 });
 
 test("checks that questions name existing objectives and cover each one per level", () => {
