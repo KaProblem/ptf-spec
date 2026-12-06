@@ -5,6 +5,16 @@ before 1.0, minor versions may break compatibility.
 
 ## [Unreleased]
 
+### Changed
+- Clarifications from an outsider's read of the spec (2026-12-06), which found the intent readable but the "why" missing and a few statements at odds with each other:
+  - README.md and SPEC.md §0 "Why PTF": the problem PTF solves (a model is a patient tutor, but each learner has to prompt the method and nothing grounds the content) and six things a learner can expect of a PTF course. A "Layers" table says which document covers the content format, host behaviour, tutor behaviour and library rules, that operation names are those of the reference host, and that a host gives the tutor PEDAGOGY.md before teaching.
+  - Levels name a depth of treatment, not an age (SPEC.md §5.1): age and tone come from the profile, and an element offers only the depths that make sense for its concept; below them the learner needs its prerequisites. No level ID changes.
+  - `status` (SPEC.md §1, §6.1, CONTENT-POLICY.md §2): `draft` = passed the automated checks, `reviewed` = a person checked it and is named in `verified` (a model never sets it), `proven` = reserved for learner data. Design goal 3 now says "agent-written, checked, review status visible"; hosts SHOULD show the status.
+  - A `reviewed` or `proven` element MUST have `objectives` with ids (SPEC.md §6.1, §11); `ptf-check` reports an error. Drafts keep the warning.
+  - Course completion is only derived from the steps (SPEC.md §8.4, LEARNER-RECORD.md §4, §5): a `completed` event for a path has no effect. The MCP server no longer sets a course to completed on such an event.
+  - CATALOG.md §2.3 separates the two rules for an ID offered by two catalogs: teaching uses the catalog connected first, the record is read in the catalog each event names.
+  - SPEC.md §4.1: `ptf_version` names the version of the document that defines the file. `questions/<name>.json` is in the layout of §3.
+
 ### Added
 - Terms before guesses (from real LLM-course sessions on 2026-11-05 and 2026-12-04, where the learner was asked to guess with words nobody had introduced: logits, "step size"): learning elements declare `terms` (`introduces`, `requires`; SPEC.md §6.1, schema); level texts name every new term before the first prediction that uses it (§6.3); questions use only terms the learner has met (§7). Simulators list the words their UI shows in `sim.json` `terms` (`ui`, `means`, `stations`, `note`; SIMULATOR-SPEC.md §2.2, schema) and use the elements' word for a setting. PEDAGOGY.md: rule 6 "Terms before guesses", a "Name" phase in a step, guesses are about relationships, never vocabulary.
 - `ptf-check` warns when a question uses a term of the library's vocabulary that neither its element nor a required element introduces, when a level text's prediction uses a term before the text names it, and when an element uses a simulator term it does not list or uses the simulator's synonym ("step size") without naming the term ("learning rate") first (SPEC.md §11). Tests reproduce the softmax and bigram-model cases.

@@ -127,8 +127,13 @@ per criterion with a one-line reason, and posts it as a PR review. It MUST
 NOT see learner records. It SHOULD use a different model (or at least a fresh
 context) from the one that wrote the content.
 
-Merged content keeps `status: draft` until learner data shows it works
-(SPEC.md §10). A human sets `reviewed`; learner data promotes to `proven`.
+The gates decide what is merged, not how far it is trusted; that is `status`
+(SPEC.md §6.1). Content that passed the gates is merged as `draft`: checked
+by machines, vouched for by nobody. A person who has checked an element sets
+`reviewed` and their name in `verified`; a model never sets it. `proven` is
+reserved for aggregated learner data that shows the element works (SPEC.md
+§10). A public library therefore holds mostly `draft` content at first, and
+hosts SHOULD show the status so learners know what they are getting.
 
 ---
 

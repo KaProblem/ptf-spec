@@ -415,7 +415,9 @@ function checkBundle(bundleDir, simIndex, codeIndex = {}) {
 
     const hs = headings(fm.body);
     for (const req of ["Core", "Misconceptions"]) if (!hs.includes(req)) err(f, `missing required heading "# ${req}"`);
-    if (!d.objectives?.length) warn(f, "no `objectives`: say what the learner can do after this step (SPEC.md §6.1)");
+    const vouched = d.status === "reviewed" || d.status === "proven";
+    if (vouched && (!d.objectives?.length || d.objectives.some((o) => typeof o === "string"))) err(f, `status ${d.status} needs \`objectives\` with ids: completion on evidence rests on them (SPEC.md §6.1)`);
+    else if (!d.objectives?.length) warn(f, "no `objectives`: say what the learner can do after this step (SPEC.md §6.1)");
     const objIds = new Set();
     for (const o of d.objectives ?? []) {
       if (typeof o === "string") continue;
@@ -423,7 +425,7 @@ function checkBundle(bundleDir, simIndex, codeIndex = {}) {
       objIds.add(o.id);
       for (const l of Object.keys(o.criteria ?? {})) if (!(d.levels ?? []).includes(l)) err(f, `objective "${o.id}": criteria for "${l}", which is not a level of this element (SPEC.md §6.1)`);
     }
-    if ((d.objectives ?? []).some((o) => typeof o === "string")) warn(f, "objectives without `id`: write them as `{ id, text }` so questions and completions can refer to them (SPEC.md §6.1)");
+    if (!vouched && (d.objectives ?? []).some((o) => typeof o === "string")) warn(f, "objectives without `id`: write them as `{ id, text }` so questions and completions can refer to them (SPEC.md §6.1)");
     const textLevels = new Set();
     for (const h of hs) {
       const lm = h.match(/^Level:\s*([a-z0-9-]+)/);
