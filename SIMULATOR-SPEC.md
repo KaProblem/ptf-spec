@@ -3,7 +3,7 @@
 **Version 0.1 (draft)** · part of the [Personal Tutor Format](SPEC.md)
 
 A PTF simulator is a small, self-contained web package that lets a learner
-explore one or more concepts hands-on. It runs inside a sandboxed iframe and
+explore **one idea** hands-on. It runs inside a sandboxed iframe and
 talks to its host only through a fixed message contract. A host (an MCP
 client, a web app, a local viewer) needs to know nothing about its insides.
 
@@ -70,8 +70,8 @@ sims/<name>/<version>/
 | `title`, `description` | yes | Human-readable. |
 | `lang` | yes | UI languages (BCP 47); the first entry is the fallback (§4.6). |
 | `concepts` | yes | Free-form concept tags, used for search. |
-| `levels` | yes | Levels the simulator supports (SPEC.md §5). |
-| `stations` | no | Independently addressable parts. Each has `id`, `title`, optional `levels` (default: all of the simulator's levels; see below). |
+| `levels` | yes | Levels the simulator suits (SPEC.md §5); one is enough. The simulator need not change with the level (§7 rule 4). |
+| `stations` | no | The simulator's task as one entry with `id` and `title` (§7 rule 3). Simulators published before that rule list several independently addressable parts, each with optional `levels` (see below). |
 | `terms` | no, RECOMMENDED | Every term the UI shows that a learner must understand to use it: `{ ui, means, stations?, note? }` (§2.2). |
 | `entry` | no | Entry file, default `index.html`. |
 | `params` | no | JSON Schema for parameters the host may pass at init (H5P principle: code vs. content). |
@@ -83,11 +83,13 @@ sims/<name>/<version>/
 | `changelog` | no | What changed in this version. |
 | `integrity` | yes | Hash over all package files except `sim.json` (§2.1). |
 
-**Station levels are depths, not parts** (SPEC.md §5.2). A station that
-teaches part of a concept is shown at every level of the elements that use
-it and changes its depth inside (§7 rule 4). Restrict a station's `levels`
-only for optional deepening the concept is complete without (a derivation,
-a variant), or when the elements using it do not offer the lower levels.
+**One simulator, one station.** A new simulator teaches one idea and
+declares one station (§7 rule 3). Simulators published earlier bundle
+several stations with a level switch and focus mode (§4.7); they stay valid,
+hosts keep supporting them, and a station that teaches part of a concept is
+shown at every level of the elements that use it (levels are depths, not
+parts, SPEC.md §5.2). When such a simulator is reworked, split it into one
+simulator per station instead of publishing another compound version.
 
 Schema: [schemas/sim-manifest.schema.json](schemas/sim-manifest.schema.json).
 
@@ -195,7 +197,7 @@ Init context (result of `ptf/initialize`):
 
 | Field | Meaning |
 | --- | --- |
-| `level` | Level ID to start at. When the host passes it, it wins over a level saved in `state`: a host that passes both sets `state.level` to the same value, and a simulator applies `level` after restoring `state`. Hosts pick it as the tutor's explicit `level`, else the learner's target level for the element, else for the course, else the profile's `style.default_level` (LEARNER-RECORD.md §5). |
+| `level` | Level ID to start at; a simulator that looks the same at every level ignores it (§7 rule 4). When the host passes it, it wins over a level saved in `state`: a host that passes both sets `state.level` to the same value, and a simulator applies `level` after restoring `state`. Hosts pick it as the tutor's explicit `level`, else the learner's target level for the element, else for the course, else the profile's `style.default_level` (LEARNER-RECORD.md §5). |
 | `station` | Station ID to open, or `null`. |
 | `focus` | `true`: show only `station`, one idea at a time (§4.7). Default `false`. |
 | `params` | Object valid against `sim.json` `params`. |
@@ -208,7 +210,7 @@ Init context (result of `ptf/initialize`):
 
 | Method | Kind | Params | Purpose |
 | --- | --- | --- | --- |
-| `ptf/setLevel` | notification | `{ level }` | Switch level (tutor says "go deeper"). |
+| `ptf/setLevel` | notification | `{ level }` | Switch level (tutor says "go deeper"); a simulator without level-dependent content ignores it. |
 | `ptf/goto` | notification | `{ station, focus? }` | Scroll to / open a station; with `focus: true` show only that station, with `focus: false` show all again (§4.7). |
 | `ptf/theme` | notification | `{ mode, tokens }` | Theme changed. |
 | `ptf/snapshot` | request | `{}` | Result `{ text }`: a short plain-text description of what the learner currently sees and has done, so the tutor can talk about it. |
@@ -287,8 +289,10 @@ build dynamic strings with a helper such as `L(en, de)`.
 
 ### 4.7 Focus mode
 
-Learners take in one idea at a time, so a tutor walks through a simulator
-station by station:
+A simulator with one station (§7 rule 3) needs no focus mode: it is one idea
+already, and it accepts `focus` and `ptf/goto` without changing anything.
+For simulators with several stations, learners take in one idea at a time,
+so a tutor walks through them station by station:
 
 - In focus mode the simulator shows only the focused station and the level
   switch, with **Back** and **Next** to the neighbouring stations visible at
@@ -423,18 +427,27 @@ helps (PEDAGOGY.md §5), so it is small, focused and honest.
    classic `<script>` tags, no build step.
 2. **No network, no storage, no eval** (§5.2). System fonts or a font file
    in the package.
-3. **Small stations.** Each `<section data-station="<id>">` teaches **one
-   idea**, works on its own, opens via `ptf/goto` (also focused), has a small
-   task and emits `station_completed` when it is done. Rule of thumb: at most
-   about three controls and one to three minutes per station, at most about
-   seven stations per simulator; beyond that, split. In focus mode a station
-   fits one phone screen in portrait: question, controls and result visible
-   together. Long explanations belong to the tutor.
-4. **Levels change depth, not ideas.** Mark content with
-   `data-levels="highschool college"`; `ptf/setLevel` shows and hides it
-   without a reload. A lower level gets the same idea with plainer words and
-   an easier task, a higher level adds the formula and a harder task. No
-   "beginner stations" and "advanced stations" (§2).
+3. **One simulator, one idea.** A simulator has one task: something
+   familiar to start from, a prediction, one experiment and a one-line
+   takeaway. It fits one phone screen in portrait, with question, controls
+   and result visible together; rule of thumb: about three controls and one
+   to three minutes. It declares that task as its one station
+   (`<section data-station="<id>">`) and emits `station_completed` when it
+   is done. It has no parts to step through, so no Back and Next, no
+   progress bar and no "show all". What comes before and after is the
+   business of the element and the path: an element lists several small
+   simulators, each with `use_when`, and the tutor picks. Questions that
+   only test, without an experiment, are question blocks of the element
+   (SPEC.md §7), not a part of a simulator. Long explanations belong to the
+   tutor.
+4. **No level switch.** The experiment is the same at every depth, so a
+   simulator looks the same at every level it lists; one level is enough.
+   The depth comes from the tutor and the element's level text: plainer
+   words or the formula, the code, the limits. An element's
+   `simulators[].note` MAY say what to add at a level. A simulator therefore
+   has no level control and MAY ignore `level` and `ptf/setLevel`. Use words
+   the lowest listed level understands, and put what only a higher level
+   needs into the element, not into the simulator.
 5. **Predict, then reveal.** A station starts from something familiar and
    asks for a guess. Where it runs an experiment, the controls that start it
    stay disabled until a prediction is chosen; choosing gives no hint; the

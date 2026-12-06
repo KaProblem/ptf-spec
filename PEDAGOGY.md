@@ -228,7 +228,9 @@ simulator earns its place when the learner can change something and see a
 result that words or one picture cannot show as well. Skip it for facts,
 definitions and single calculations, when the learner prefers less, when the
 station is already done, or when it needs a screen the learner does not
-have. Many steps need none; one station per step is usually enough.
+have. Many steps need none; one simulator per step is usually enough. A
+simulator is the same at every level: you bring the depth, with plainer
+words or with the formula, before and after it.
 
 ---
 
@@ -290,8 +292,8 @@ For authors and generators. The checklists are what reviewers look for
   ideas together.
 - `# Prior knowledge` when learners often bring part of the course.
 
-**Simulator**: small stations, one idea each, one phone screen, prediction
-before result, and the same words as the elements (a setting is "learning
+**Simulator**: one simulator, one idea, one phone screen, no level switch
+and nothing to step through, prediction before result, and the same words as the elements (a setting is "learning
 rate", not a second name for it; list every term the UI shows in `terms`);
 the build rules are SIMULATOR-SPEC.md §7.
 

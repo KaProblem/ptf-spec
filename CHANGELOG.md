@@ -6,6 +6,10 @@ before 1.0, minor versions may break compatibility.
 ## [Unreleased]
 
 ### Changed
+- Simulators are atomic (SIMULATOR-SPEC.md §7 rules 3 and 4, §2, §4.7; from a learner's run in which the stepping between stations and the level switch got in the way): **one simulator, one idea**, declared as its one station, with a prediction, one experiment and a takeaway on one phone screen; no Back/Next, no progress bar, no "show all". **No level switch**: a simulator looks the same at every level it lists, one level is enough, and the depth comes from the tutor and the element's level text; `level` and `ptf/setLevel` MAY be ignored. Questions that only test are question blocks of the element, not part of a simulator. Simulators published earlier with several stations stay valid and hosts keep supporting them; rework them by splitting. No schema or host change.
+- Courses need not cover every level (SPEC.md §5.1): a bundle or path covers the levels its author wrote it for, and one level is a complete course.
+
+### Changed
 - Clarifications from an outsider's read of the spec (2026-12-06), which found the intent readable but the "why" missing and a few statements at odds with each other:
   - README.md and SPEC.md §0 "Why PTF": the problem PTF solves (a model is a patient tutor, but each learner has to prompt the method and nothing grounds the content) and six things a learner can expect of a PTF course. A "Layers" table says which document covers the content format, host behaviour, tutor behaviour and library rules, that operation names are those of the reference host, and that a host gives the tutor PEDAGOGY.md before teaching.
   - Levels name a depth of treatment, not an age (SPEC.md §5.1): age and tone come from the profile, and an element offers only the depths that make sense for its concept; below them the learner needs its prerequisites. No level ID changes.
