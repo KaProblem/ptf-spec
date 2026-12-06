@@ -1,15 +1,89 @@
 # Personal Tutor Format (PTF)
 
 An open format for learning content that an AI tutor can teach from:
-concepts explained at four difficulty levels (child, high school, college,
-expert), question blocks, learning paths and versioned, sandboxed interactive
-simulators. The content is open and shareable; the explanation is always
+concepts with objectives, key facts and misconceptions, taught at several
+depths (four by default, from first intuition to expert), with question
+blocks, figures, audio and video, learning paths and versioned, sandboxed
+interactive simulators and code labs. The content is open and shareable; the explanation is always
 tailored to the learner. That is the "Personal" in the name.
 
 PTF is a profile of Google's [Open Knowledge Format (OKF)](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md):
 every PTF bundle is a plain directory of Markdown files with YAML frontmatter.
 
-**Status:** v0.1 draft. Expect breaking changes until 1.0.
+**Status:** draft. Expect breaking changes until 1.0. Each document carries
+its own version; `ptf_version` in a file names the version of the document
+that defines that file (SPEC.md §4.1).
+
+## Why PTF
+
+**The patience of an AI tutor, the substance of a good course.**
+
+An AI model is the most patient teacher there is: it explains the same idea
+ten times in ten ways, at any hour, without a sigh. But say "teach me X" and
+you get a lecture. You have to tell it *how* to teach, and you cannot know
+whether what it says is right, complete or in a sensible order.
+
+A course is the opposite: checked and well ordered, but the same for
+everyone. It cannot hear your question, skip what you already know or try
+another explanation.
+
+PTF puts the two together. **The course brings the substance, the tutor
+brings the patience, and the lesson is yours alone.**
+
+| | Ask a chatbot | Take an online course | Learn with PTF |
+| --- | --- | --- | --- |
+| Starts from what you already know | If you prompt it | No | Yes, it asks first |
+| Explains again, in another way | Yes | No | Yes |
+| A route from start to goal, with prerequisites | No | Yes | Yes |
+| Facts, numbers and exercises grounded in checked material | No | Yes | Yes |
+| Knows how to teach without being told | No | One way for all | Built in, from learning research |
+| "Done" means you can do it | No | Often means "watched" | Yes, shown by your own answers |
+| Things to try: figures, simulations, code | Improvised, may break | Sometimes | Made once, tested, reused |
+| Your progress is yours | No | The platform's | Export it, delete it, take it along |
+
+**If you learn**, a course in PTF promises you six things:
+
+1. **It is about you.** The tutor asks what you know, never re-teaches it,
+   works at your depth and finds another way when the first did not land.
+2. **You know where you are going**: what each course and step is about and
+   what you will be able to do afterwards.
+3. **You think before you are told**, and never have to guess at words
+   nobody explained.
+4. **What you are taught is grounded.** Key facts are fixed by the author,
+   computed answers are recomputed by a script, and every file shows
+   whether a person has reviewed it.
+5. **Done means shown.** A step counts when you answered correctly, not
+   when you clicked through or said "got it". What you learned comes back
+   in short reviews, so it stays.
+6. **You decide, and the record is yours.** Skip, stop or go deeper at any
+   time; nothing is shared unless you agree.
+
+**If you write courses**, you describe what must be learned, not a script:
+objectives, key facts, the mistakes learners typically make, a few good
+questions, and a figure or simulator where it truly helps. The tools check
+your work, one element serves learners at several depths, and every PTF
+host can teach it.
+
+**If you run a school, a platform or just a Git repository**, PTF is plain
+Markdown files and one catalog file. No lock-in, no special server, public
+or behind a login.
+
+## Layers
+
+PTF is more than a file format; the documents cover four layers, and an
+implementation may adopt them one by one:
+
+| Layer | Says | Documents |
+| --- | --- | --- |
+| Content format | What authors write and tools check | SPEC.md, SIMULATOR-SPEC.md §1 to §3 and §6 to §8, CODE-SPEC.md §1 to §4, §6, §7, schemas |
+| Host behaviour | What software that presents content must do | SIMULATOR-SPEC.md §4 and §5, CODE-SPEC.md §5, LEARNER-RECORD.md, CATALOG.md |
+| Tutor behaviour | How the model teaches | PEDAGOGY.md, SPEC.md §6.7 |
+| Library rules | What a shared library accepts | CONTENT-POLICY.md |
+
+Operations are named after the tools of the reference host (the MCP server
+in `mcp/`); other hosts MAY name them differently. A host gives the tutor
+PEDAGOGY.md, or its own text with the same rules, before teaching starts
+(the MCP server ships it as the tutor skill; a remote host can serve it through a tool).
 
 ## Documents
 

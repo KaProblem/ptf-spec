@@ -100,11 +100,14 @@ in a bundle resolve in this view as in SPEC.md §3. Simulators that live inside 
 bundle directory travel with the bundle and need no own entry.
 
 Two catalogs MAY offer the same id. A host MUST NOT mix versions of one id from
-different catalogs silently; for teaching it keeps the catalog that was connected
-first and reports the conflict. Learner events name the catalog their object came
-from (`context.catalog`, LEARNER-RECORD.md §4), and a host interprets an event's
-IDs in that catalog, so the order in which catalogs were connected never changes
-what a record means.
+different catalogs silently. These are two separate rules:
+
+- **Teaching something new**: the host uses the catalog that was connected
+  first and reports the conflict.
+- **Reading the record**: every learner event names the catalog its object came
+  from (`context.catalog`, LEARNER-RECORD.md §4), and a host interprets the
+  event's IDs in that catalog. What a learner already did keeps its meaning,
+  whatever was connected first or later.
 
 ## 3. Access
 

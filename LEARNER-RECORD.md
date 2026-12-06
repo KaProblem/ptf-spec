@@ -117,7 +117,7 @@ A small subset of xAPI. Events never change. Schema:
 | Verb | When | `result` |
 | --- | --- | --- |
 | `answered` | The learner answered a question, in a card or in the conversation. | `correct`, `objectives` (the objective IDs it checks), `misconception`, `assistance` (`none` default, `hint`: after a hint, `solution`: after the solution was shown; §5) |
-| `completed` | The learner has shown the element's objectives at `level` (§5); with `context.reason: placement` before teaching it. Object a path: the course is done. | `objectives`, `evidence` (IDs of `answered` events) |
+| `completed` | The learner has shown the element's objectives at `level` (§5); with `context.reason: placement` before teaching it. The object is an element; a `completed` event for a path has no effect, because a course's completion is derived from its steps. | `objectives`, `evidence` (IDs of `answered` events) |
 | `skipped` | The learner chose to leave the element out. Does not count as done. | |
 | `assessed` | A placement score before a course, or with `context.reason: recap` after a long break. For planning and reviews only. | `score` |
 | `started`, `left` | A course starts or stops (object: the path). | |
@@ -161,7 +161,7 @@ element is **done** when it has a completion at any level.
 
 | Field | From |
 | --- | --- |
-| `status` | `planned` (a path in a goal), `active` (`started`), `left`, `completed` (every non-optional step done, or a `completed` event for the path); a host MAY add `access_lost`. |
+| `status` | `planned` (a path in a goal), `active` (`started`), `left`, `completed` (every non-optional step done; derived, never declared by an event); a host MAY add `access_lost`. |
 | `current_step` | The first step that is neither done nor skipped. |
 | `target_level` | The level of the latest `level_changed` or `deeper` whose object is the path. |
 | `steps` | Per step: levels completed, done, skipped, target level. |

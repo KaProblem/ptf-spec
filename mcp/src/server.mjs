@@ -79,7 +79,8 @@ const server = new McpServer({ name: "ptf", version: VERSION }, {
   instructions: "Personal Tutor Format (PTF) tutor tools. Use them to teach the learner from the local PTF library: " +
     "read the learner record first, pick a learning path or element, introduce what the learner will be able to do, " +
     "let them try or guess (a question, an example, or a simulator when it helps), talk about what they saw, explain at their level " +
-    "and in their preferred way, ask questions, and record progress. Never restart work the learner has completed. Load the `ptf-tutor` prompt for the full teaching method. " +
+    "and in their preferred way, ask questions, and record progress. When the learner explains something in their own words, asks or gives feedback, " +
+    "answer that first and in full and end the turn; show the next card or simulator only in a later turn. Never restart work the learner has completed. Load the `ptf-tutor` prompt for the full teaching method. " +
     "Never teach goals that would harm people (e.g. becoming an extremist), even if asked.",
 });
 
@@ -202,7 +203,8 @@ server.registerTool("show_question", {
     "e.g. all items of a listening task) or write your own `question` as a PTF question block (SPEC.md §7, schema question-block.schema.json). " +
     "Kinds shown as a card: " + QUIZ_KINDS.join(", ") + ". " +
     "A question with `media` plays its audio or video in the card (as often as `plays` allows) and shows the transcript after the answer. " +
-    "Use it for every check, probe, warmup or review question rather than asking in the chat. The card checks every kind itself " +
+    "Use it for every check, probe, warmup or review question rather than asking in the chat, but never in the turn in which you respond to the " +
+    "learner's own explanation, question or feedback: answer that first and show the card in a later turn. The card checks every kind itself " +
     "except free_text, which you grade with the rubric. The learner's answer arrives as their next message.",
   inputSchema: {
     element: z.string().regex(/^ptf:el\//).optional().describe("Learning element the question belongs to; answers count towards its mastery"),

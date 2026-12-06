@@ -244,6 +244,7 @@ test("self-reports such as understood never change mastery", async () => {
 test("offers the tutor prompt", async () => {
   const p = await client.getPrompt({ name: "ptf-tutor", arguments: { goal: "Zählen" } });
   assert.match(p.messages[0].content.text, /Evidence, not claims/);
+  assert.match(p.messages[0].content.text, /Answer the learner first/);
 });
 
 test("show_figure serves the checked SVG, its description and step captions", async () => {
