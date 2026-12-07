@@ -213,9 +213,12 @@ server.registerTool("show_question", {
     question: z.record(z.string(), z.unknown()).optional().describe("A question block you wrote, e.g. {kind: multiple_choice, id, level, objectives[], question, " +
       "options[{text, correct, feedback, misconception}], explanation}. With `element`, `objectives` are IDs of the element's objectives " +
       "(required unless purpose is warmup), so the answer counts as evidence; a wrong option's `misconception` is an ID from the element's Misconceptions."),
-    lang: z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/).optional().describe("Language of the texts on the card (BCP 47). With question_id(s): the language of `translations`"),
-    translations: z.record(z.string(), z.record(z.string(), z.unknown())).optional().describe(
-      "Your translation of element questions into the learner's language, keyed by question ID. Only texts: question, instruction, intro, " +
+    lang: z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/).optional().describe("Language of the texts on the card (BCP 47). With question_id(s): " +
+      "the language of `translations`. For your own `question`: default its `lang`, else the learner's preferred language"),
+    translations: z.record(z.string(), z.union([z.record(z.string(), z.unknown()), z.string()])).optional().describe(
+      "Your translation of element questions into the learner's language (needs `lang`), keyed by question ID; each value is an object of " +
+      "the translated fields, e.g. {\"rate-effects\": {\"question\": \"…\", \"options\": [{\"text\": \"…\", \"feedback\": \"…\"}, …], " +
+      "\"explanation\": \"…\"}}. A plain string as value translates only `question`. Only texts: question, instruction, intro, " +
       "title, text, explanation, hints[], options[{text, feedback}], items[] (same order), gaps[{answer, accepted[]}] (added as accepted " +
       "answers), accepted[], prefix, unit, columns[], rows[][] (every column but the last), result.label, rubric[], sample_answer. " +
       "Answer keys, objectives and misconceptions stay the element's, so the answer still counts as evidence."),
@@ -241,11 +244,16 @@ server.registerTool("show_question", {
     if (translations) {
       if (!cardLang) throw new Error("translations need lang: the language you translated into.");
       for (const id of Object.keys(translations)) if (!qs.some((q) => q.id === id)) throw new Error(`translations has ${id}, which is not one of the questions shown.`);
-      qs = qs.map((q) => (translations[q.id] ? translateQuestion(q, translations[q.id]) : q));
+      qs = qs.map((q) => {
+        const t = translations[q.id];
+        return typeof t === "string" ? translateQuestion(q, { question: t }) : t ? translateQuestion(q, t) : q;
+      });
       lang = cardLang;
     }
-  } else if (cardLang) lang = cardLang;
+  }
   const preferred = learner.profile()?.preferred_lang;
+  // The tutor writes its own questions in the learner's language: the card says so unless told otherwise.
+  if (question) lang = cardLang ?? (typeof question.lang === "string" ? question.lang : null) ?? preferred ?? lang;
   for (const q of qs) {
     const errors = questionErrors(q);
     if (errors.length) throw new Error(`Not a valid PTF question block${qs.length > 1 ? ` (${q.id})` : ""}: ${errors.join("; ")}`);
@@ -282,7 +290,8 @@ server.registerTool("show_question", {
   }
   if (preferred && lang && !sameLang(preferred, lang)) {
     lines.push(`The card is in ${lang}, but the learner prefers ${preferred}. Unless the question is meant to be in ${lang} (a language course), ` +
-      `show it again with lang: "${preferred}" and translations of its texts (the guide's rule "Speak their language").`);
+      (question ? `write it in ${preferred} and show it again (the guide's rule "Speak their language").`
+        : `show it again with lang: "${preferred}" and translations of its texts (the guide's rule "Speak their language").`));
   }
   if (hit) lines.push(transcriptBlock(hit));
   const structuredContent = { question: qs[0], questions: qs, element: element ?? null, object: objects[qs[0].id], objects, lang,
@@ -609,6 +618,7 @@ server.registerTool("ptf_record_event", {
     verb: z.string(), object: z.string(), level: LEVEL.optional(), element: z.string().optional(),
     result: z.object({ correct: z.boolean().optional(), score: z.number().min(0).max(1).optional(),
       response: z.string().max(2000).optional(), misconception: z.string().max(100).optional(),
+      refuted: z.array(z.string().max(100)).max(20).optional(),
       objectives: z.array(z.string().max(100)).max(20).optional() }).optional(),
     via: z.enum(["simulator", "quiz", "figure", "media"]).optional(),
   },
@@ -637,6 +647,11 @@ function libraryCatalog() {
   try { catalogId = JSON.parse(readFileSync(join(libraryDir, "ptf-catalog.json"), "utf8")).id ?? null; } catch { catalogId = null; }
   return catalogId;
 }
+// The misconceptions a question tests: its own and those of its options (SPEC.md §7). A correct answer refutes them all.
+function testedMisconceptions(q) {
+  if (!q) return [];
+  return [...new Set([q.misconception, ...(q.options ?? []).map((o) => o?.misconception)].filter((m) => typeof m === "string" && m))];
+}
 function elementInfo(id) {
   const d = library ? lib().doc(id) : null;
   if (!d || d.type !== "Learning Element") return null;
@@ -645,6 +660,7 @@ function elementInfo(id) {
   return {
     objectives, version: d.meta.version ?? null, catalog: libraryCatalog(),
     questionObjectives: (qid) => [questions.find((q) => q.id === qid)?.objectives ?? []].flat(),
+    questionMisconceptions: (qid) => testedMisconceptions(questions.find((q) => q.id === qid)),
   };
 }
 const requiresOf = (id) => (library ? lib().doc(id)?.meta.requires ?? [] : []).map((r) => (typeof r === "string" ? r : r.id));
@@ -686,6 +702,8 @@ server.registerTool("record_progress", {
     "filled in from the question block when the object is ptf:el/<…>#<question>) and result.assistance: hint when the learner had a hint, " +
     "solution when the solution was shown before the answer (then it is no evidence and the step needs a new question). " +
     "One wrong answer makes its misconception suspected, a second one open: ask once more before you treat it as the learner's. " +
+    "A correct answer clears result.misconception and every ID in result.refuted (filled in from the question block for ptf:el/<…>#<question>); " +
+    "when the learner's own explanation shows an open misconception is gone, record answered with correct: true and refuted: [its ID]. " +
     "completed: the element's objectives are shown at `level` (required). Pass result.evidence (IDs of the correct answered events) or leave it " +
     "out and the server picks them; the call fails and says which objective lacks a correct answer at that level. A completion holds for that " +
     "level only; going deeper is level_changed or deeper with the new level. Before a course, a step the learner already shows is completed " +
@@ -701,7 +719,7 @@ server.registerTool("record_progress", {
     object: z.string().regex(/^ptf:(el|path|sim)\//).describe("e.g. ptf:el/llm-basics/softmax or ptf:el/llm-basics/softmax#q1"),
     level: LEVEL.optional(),
     result: z.object({ correct: z.boolean().optional(), score: z.number().min(0).max(1).optional(), response: z.string().optional(),
-      misconception: z.string().optional(), assistance: z.enum(["none", "hint", "solution"]).optional(),
+      misconception: z.string().optional(), refuted: z.array(z.string()).optional(), assistance: z.enum(["none", "hint", "solution"]).optional(),
       objectives: z.array(z.string()).optional(), evidence: z.array(z.string()).optional(),
       with: z.string().optional(), areas: z.array(z.enum(["progress", "mastery", "answers"])).optional(), required: z.boolean().optional() }).optional(),
     context_reason: z.enum(["placement", "recap"]).optional(),

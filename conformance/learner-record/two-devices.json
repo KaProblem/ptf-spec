@@ -1,5 +1,5 @@
 {
-  "description": "Two copies of one record (a laptop and a web host) changed independently, then synced. Every host that merges device_a and device_b by event id must derive `expected` (LEARNER-RECORD.md §9). Also: one wrong answer makes a misconception suspected, a second one open; a correct answer given after the solution was shown is no evidence for a completion (LEARNER-RECORD.md §5, §6). A `level_changed` whose object is the path sets the course's target level, not an element's (LEARNER-RECORD.md §5).",
+  "description": "Two copies of one record (a laptop and a web host) changed independently, then synced. Every host that merges device_a and device_b by event id must derive `expected` (LEARNER-RECORD.md §9). Also: one wrong answer makes a misconception suspected, a second one open; a correct answer given after the solution was shown is no evidence for a completion (LEARNER-RECORD.md §5, §6). A `level_changed` whose object is the path sets the course's target level, not an element's (LEARNER-RECORD.md §5). A `level_changed` a simulator sent for an element (object: the simulator station, `context.element`) sets no target level. A correct answer clears every misconception it lists in `refuted`.",
   "device_a": [
     {
       "id": "01JC0000000000000000000000",
@@ -282,6 +282,42 @@
       "context": {
         "path": "ptf:path/demo/count-to-ten"
       }
+    },
+    {
+      "id": "01JC0000000000000000000018",
+      "at": "2026-11-02T12:30:00Z",
+      "verb": "level_changed",
+      "object": "ptf:sim/counter@1.0.0#count",
+      "level": "child",
+      "context": {
+        "element": "ptf:el/demo/counting",
+        "via": "simulator"
+      }
+    },
+    {
+      "id": "01JC0000000000000000000019",
+      "at": "2026-11-02T12:35:00Z",
+      "verb": "answered",
+      "object": "ptf:el/demo/counting#q4",
+      "level": "highschool",
+      "result": {
+        "correct": false,
+        "misconception": "counting-starts-at-zero"
+      }
+    },
+    {
+      "id": "01JC0000000000000000000020",
+      "at": "2026-11-02T12:40:00Z",
+      "verb": "answered",
+      "object": "ptf:el/demo/counting#q5",
+      "level": "highschool",
+      "result": {
+        "correct": true,
+        "refuted": [
+          "counting-starts-at-zero",
+          "counting-skips"
+        ]
+      }
     }
   ],
   "expected": {
@@ -331,9 +367,7 @@
           }
         ],
         "skipped": false,
-        "open_misconceptions": [
-          "counting-skips"
-        ],
+        "open_misconceptions": [],
         "versions_seen": {
           "element": "0.4.0"
         },

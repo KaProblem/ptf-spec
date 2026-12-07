@@ -5,6 +5,13 @@ before 1.0, minor versions may break compatibility.
 
 ## [Unreleased]
 
+### Fixed
+- From a learner's run of the atomic LLM-course simulators on 2026-12-07:
+  - The player's level picker changed nothing a learner could see but recorded `level_changed`, and the reference hosts applied it to the element the simulator was opened for, so one click on "Child" moved the element's target level. The player has no level picker any more and shows the station picker only for a simulator with more than one station (SIMULATOR-SPEC.md §4 "Host controls"). Only a `level_changed` or `deeper` whose object is the element or the path sets a target level (LEARNER-RECORD.md §4); one a simulator or question sends with `context.element` does not. Conformance case and server test.
+  - Stale misconceptions: a misconception stayed open although the learner later answered questions on it correctly, because only an answer naming the same misconception cleared it. `answered` now takes `result.refuted` (schema): the misconceptions the question tests, its own and its options'. A correct answer clears them all (LEARNER-RECORD.md §6). The quiz card sends it with every correct answer, the MCP server fills it in from the question block, and the tutor records it when the learner's own explanation shows a misconception is gone (`ptf-tutor`).
+  - `show_question`: the `translations` description shows the format (an object of translated fields per question ID) with an example, and a plain string as value translates the question text. The tutor's own question is marked with its new optional `lang` (SPEC.md §7, schema), else the learner's preferred language, instead of the element's language.
+- Simulators show what is left to do before their task counts as done (SIMULATOR-SPEC.md §7 rule 3), and a correct prediction reports `refuted` (rule 5).
+
 ### Changed
 - Simulators are atomic (SIMULATOR-SPEC.md §7 rules 3 and 4, §2, §4.7; from a learner's run in which the stepping between stations and the level switch got in the way): **one simulator, one idea**, declared as its one station, with a prediction, one experiment and a takeaway on one phone screen; no Back/Next, no progress bar, no "show all". **No level switch**: a simulator looks the same at every level it lists, one level is enough, and the depth comes from the tutor and the element's level text; `level` and `ptf/setLevel` MAY be ignored. Questions that only test are question blocks of the element, not part of a simulator. Simulators published earlier with several stations stay valid and hosts keep supporting them; rework them by splitting. No schema or host change.
 - Courses need not cover every level (SPEC.md §5.1): a bundle or path covers the levels its author wrote it for, and one level is a complete course.

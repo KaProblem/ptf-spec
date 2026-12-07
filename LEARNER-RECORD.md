@@ -116,7 +116,7 @@ A small subset of xAPI. Events never change. Schema:
 
 | Verb | When | `result` |
 | --- | --- | --- |
-| `answered` | The learner answered a question, in a card or in the conversation. | `correct`, `objectives` (the objective IDs it checks), `misconception`, `assistance` (`none` default, `hint`: after a hint, `solution`: after the solution was shown; §5) |
+| `answered` | The learner answered a question, in a card or in the conversation. | `correct`, `objectives` (the objective IDs it checks), `misconception`, `refuted` (with a correct answer: the misconceptions the question tests), `assistance` (`none` default, `hint`: after a hint, `solution`: after the solution was shown; §5) |
 | `completed` | The learner has shown the element's objectives at `level` (§5); with `context.reason: placement` before teaching it. The object is an element; a `completed` event for a path has no effect, because a course's completion is derived from its steps. | `objectives`, `evidence` (IDs of `answered` events) |
 | `skipped` | The learner chose to leave the element out. Does not count as done. | |
 | `assessed` | A placement score before a course, or with `context.reason: recap` after a long break. For planning and reviews only. | `score` |
@@ -125,7 +125,7 @@ A small subset of xAPI. Events never change. Schema:
 | `profile_updated` | The profile changed (§3). | `fields` |
 | `station_completed` | A simulator station's task is done. | |
 | `experienced`, `attempted` | Saw an explanation or station; began a task. | |
-| `understood`, `rephrase`, `deeper`, `stuck`, `level_changed`, `asked` | What the learner said or asked for. `deeper` and `level_changed` set the target level of their object: an element, or a course when the object is a path. | `response` for `asked` |
+| `understood`, `rephrase`, `deeper`, `stuck`, `level_changed`, `asked` | What the learner said or asked for. `deeper` and `level_changed` set the target level of their object: an element, or a course when the object is a path. One whose object is a simulator station or a question (with `context.element`) sets no target level: a click in a widget never changes the level the tutor teaches at. | `response` for `asked` |
 | `reported_broken` | A simulator did not work. | |
 
 Hosts set `context.catalog` and `context.version` when they know them. An ID
@@ -193,7 +193,12 @@ level", the tutor records `level_changed` with the path as object.
 *suspected* for that element (for a choice question: the misconception of
 the option the learner picked, SPEC.md §7); a second wrong answer naming it, with no
 correct answer on it in between, makes it *open*. A correct answer that names
-it clears both. One wrong option is a hint, not a diagnosis: the tutor asks
+it clears both, and so does a correct answer that lists it in `refuted`: a
+question tests the misconceptions of all its wrong options (and its own), and a
+learner who answers it correctly avoided every one of them. A card fills in
+`refuted` for every correct answer; when the learner's own explanation shows a
+misconception is gone, the tutor records `answered` with `correct: true` and
+`refuted`. One wrong option is a hint, not a diagnosis: the tutor asks
 once more before it treats the misconception as the learner's. Both lists are
 derived from the events and are normative (§9).
 

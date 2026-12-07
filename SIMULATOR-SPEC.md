@@ -219,8 +219,15 @@ Init context (result of `ptf/initialize`):
 **Event verbs** (subset of xAPI, see LEARNER-RECORD.md §4): `experienced`,
 `attempted`, `answered`, `completed`, `station_completed`, `level_changed`,
 `stuck`, `asked`, `reported_broken`. `result` MAY contain `correct`
-(boolean), `score` (0 to 1), `response` and `misconception` (ID from the
-learning element).
+(boolean), `score` (0 to 1), `response`, `misconception` (ID from the
+learning element) and, with a correct answer, `refuted` (the misconceptions
+of the options the learner did not pick, LEARNER-RECORD.md §6).
+
+**Host controls.** The level is the tutor's choice (LEARNER-RECORD.md §5):
+a host's frame around the simulator shows no level control, and a station
+picker only when the simulator has more than one station. The host records
+a `level_changed` that a simulator emits with the station as object; it
+never sets the target level of the element the simulator was opened for.
 
 ### 4.4 Runtime library `ptf-sim.js`
 
@@ -433,7 +440,10 @@ helps (PEDAGOGY.md §5), so it is small, focused and honest.
    and result visible together; rule of thumb: about three controls and one
    to three minutes. It declares that task as its one station
    (`<section data-station="<id>">`) and emits `station_completed` when it
-   is done. It has no parts to step through, so no Back and Next, no
+   is done. The learner can always see what is still to do before it
+   counts as done: one line such as "Now: change the context length" that
+   follows their progress and gives way to the takeaway at the end. It has
+   no parts to step through, so no Back and Next, no
    progress bar and no "show all". What comes before and after is the
    business of the element and the path: an element lists several small
    simulators, each with `use_when`, and the tutor picks. Questions that
@@ -452,7 +462,8 @@ helps (PEDAGOGY.md §5), so it is small, focused and honest.
    asks for a guess. Where it runs an experiment, the controls that start it
    stay disabled until a prediction is chosen; choosing gives no hint; the
    prediction is judged after the result and reported as `answered` (with
-   `result.misconception` when wrong). Explanations that give the answer away
+   `result.misconception` when wrong, `result.refuted` with the wrong
+   options' misconceptions when right). Explanations that give the answer away
    stay hidden until then. A station ends with a one-line takeaway, so it is
    framed even without a tutor. The prediction is for learners who have
    something to predict with; a station that teaches a procedure to novices

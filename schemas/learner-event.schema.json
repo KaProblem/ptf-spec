@@ -68,6 +68,15 @@
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]*$"
         },
+        "refuted": {
+          "type": "array",
+          "description": "With correct: true, the misconceptions the question tests (its own and its options'); a correct answer clears them all (LEARNER-RECORD.md §6).",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "maxItems": 20
+        },
         "duration_s": {
           "type": "number",
           "minimum": 0

@@ -138,7 +138,8 @@ export function derive(events) {
     e.last_seen = ev.at;
     if (ev.keep) e.keep = ev.keep;
     if (ev.context?.version && !String(ev.object).includes("#")) (e.versions_seen ??= {}).element = ev.context.version;
-    if ((ev.verb === "level_changed" || ev.verb === "deeper") && ev.level) e.target_level = ev.level;
+    // Only an event about the element itself sets its level, never one a simulator or question sent for it (§4).
+    if ((ev.verb === "level_changed" || ev.verb === "deeper") && ev.level && String(ev.object).split("#")[0] === id) e.target_level = ev.level;
     if (ev.verb === "skipped") e.skipped = true;
     if (ev.verb === "completed" && String(ev.object).startsWith("ptf:el/")) {
       const check = checkCompletion(ev, byId);
@@ -158,6 +159,12 @@ export function derive(events) {
       else suspected.add(r.misconception);
       e.open_misconceptions = [...open];
       e.suspected_misconceptions = [...suspected];
+    }
+    // A correct answer also clears every misconception the question tests (`refuted`, §6): the learner avoided them all.
+    if (r.correct === true && Array.isArray(r.refuted) && r.refuted.length) {
+      const gone = new Set(r.refuted.filter((m) => typeof m === "string"));
+      e.open_misconceptions = e.open_misconceptions.filter((m) => !gone.has(m));
+      e.suspected_misconceptions = e.suspected_misconceptions.filter((m) => !gone.has(m));
     }
     // The estimate (§6): the reference formula, only for scheduling reviews. Stability in days follows the answer history.
     const s = e.estimate;
@@ -274,7 +281,7 @@ export class LearnerRecord {
 
   /**
    * Appends an event. `element` attributes simulator and question results to the learning element they
-   * were used for. `info(elementId)` returns { objectives: [ids], version, catalog, questionObjectives(qid) }
+   * were used for. `info(elementId)` returns { objectives: [ids], version, catalog, questionObjectives(qid), questionMisconceptions(qid) }
    * from the library, or null. A completed event for an element is checked before it is stored: it names
    * the objectives and the correct answers that show them; missing evidence is picked from the log.
    */
@@ -287,6 +294,11 @@ export class LearnerRecord {
     if (verb === "answered" && res && !res.objectives && meta && object.includes("#")) {
       const objs = meta.questionObjectives?.(object.split("#")[1]);
       if (objs?.length) res.objectives = objs;
+    }
+    // A correct answer refutes the misconceptions its question tests (§6), filled in from the question block.
+    if (verb === "answered" && res?.correct === true && !res.refuted && meta && object.includes("#")) {
+      const mis = meta.questionMisconceptions?.(object.split("#")[1]);
+      if (mis?.length) res.refuted = mis;
     }
     const coursePath = path ?? (["started", "left", "consented", "withdrew"].includes(verb) || object.startsWith("ptf:path/") ? object.split("#")[0] : undefined);
     const ctx = { host: "ptf-mcp", ...(context ?? {}), ...(element ? { element } : {}), ...(coursePath ? { path: coursePath } : {}),
