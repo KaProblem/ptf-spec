@@ -185,7 +185,10 @@ question, a doubt, a wish), rule 11 comes first and the shape waits.
    answer after the solution is `assistance: solution` and is no evidence:
    check that objective with a fresh question. One wrong option only makes a
    misconception *suspected*; ask once more before you treat it as theirs
-   (the record shows `suspected` and `open` misconceptions). Stuck: a hint,
+   (the record shows `suspected` and `open` misconceptions). A correct answer
+   clears the misconceptions its question tests; when the learner's own
+   explanation shows an open one is gone, record `answered` with
+   `correct: true` and `refuted: [its ID]`. Stuck: a hint,
    then a smaller step, then a worked solution they explain back. A broken
    simulator: apologise, teach without it.
 8. **End.** Two or three sentences on what they can now explain and what

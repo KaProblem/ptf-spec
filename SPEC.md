@@ -556,6 +556,7 @@ Library questions are reviewed examples; a tutor MAY ask its own.
 | `misconception` | no | The misconception ID it targets. On a `multiple_choice` question it is booked for a wrong pick only when the question has a single wrong option; otherwise name it on the option (below). |
 | `hints` | no | One to three hints, from a nudge to almost the answer, given one at a time after a wrong or missing answer and before the solution. |
 | `media`, `plays` | no | ID of an entry in the element's `media` played with the question, and how often it may be played (§6.9). |
+| `lang` | no | Language of the block's texts when it differs from the element's `lang`, e.g. a question a tutor writes in the learner's language. |
 | `explanation` | yes | Why the answer is right, shown afterwards. |
 
 | Kind | Learner does | Specific fields |

@@ -85,6 +85,9 @@ try {
   check(log.sizes.length > 0, "size-changed sent");
   const levelLine = log.context.map((t) => t.match(/Level: ([a-z-]+)/)).find(Boolean);
   check(!levelLine || levelLine[1] === "highschool", `the requested level wins over the level saved in the state (${levelLine ? levelLine[1] : "simulator reports no level"})`);
+  const controls = await appFrame().evaluate(() => ({ level: !!document.getElementById("level"), stationHidden: document.getElementById("station").hidden }));
+  check(!controls.level, "no level picker in the player (the level is the tutor's choice)");
+  check(controls.stationHidden, "no station picker for a simulator with one station");
   const sandbox = await appFrame().evaluate(() => document.querySelector("iframe").getAttribute("sandbox"));
   check(sandbox === "allow-scripts", "simulator sandbox is allow-scripts only");
   await appFrame().click("#stuck");

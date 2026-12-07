@@ -13,6 +13,11 @@
       "minimum": 1,
       "maximum": 9,
       "description": "How often the learner may play the media; default unlimited."
+    },
+    "lang": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$",
+      "description": "Language of the block's texts (BCP 47) when it differs from the element's, e.g. a question a tutor writes in the learner's language."
     }
   },
   "oneOf": [

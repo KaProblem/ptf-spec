@@ -220,6 +220,12 @@
     if (!object) return;
     // The question's objectives travel with the answer, so a tutor's own question counts as evidence too.
     if (q.objectives && q.objectives.length && !result.objectives) result.objectives = q.objectives.slice(0, 20);
+    // A correct answer refutes every misconception the question tests: its own and its options' (LEARNER-RECORD.md §6).
+    if (result.correct === true) {
+      var tested = [q.misconception].concat((q.options || []).map(function (o) { return o && o.misconception; }))
+        .filter(function (m, i, all) { return typeof m === "string" && m && all.indexOf(m) === i; });
+      if (tested.length) result.refuted = tested.slice(0, 20);
+    }
     callTool("ptf_record_event", { verb: "answered", object: object, level: q.level, result: result, via: "quiz" })
       .catch(function () { /* recording is best effort */ });
   }

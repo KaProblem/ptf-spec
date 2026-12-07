@@ -366,3 +366,36 @@ test("show_question lays a translation over an element question and keeps its an
   assert.match(bad.content[0].text, /options needs \d+ entries, got 1/);
   await client.callTool({ name: "update_learner_profile", arguments: { preferred_lang: "en" } });
 });
+
+test("a simulator's level_changed never sets the element's level; a correct answer clears the misconceptions it refutes", async () => {
+  const el = "ptf:el/demo/counting";
+  const before = json(await client.callTool({ name: "get_learner", arguments: { course: el } }));
+  await client.callTool({ name: "ptf_record_event", arguments: { verb: "level_changed", object: "ptf:sim/counter@1.0.0#count", level: "expert", element: el } });
+  const after = json(await client.callTool({ name: "get_learner", arguments: { course: el } }));
+  assert.equal(after.mastery.target_level, before.mastery.target_level);
+  assert.notEqual(after.mastery.target_level, "expert");
+  for (let i = 0; i < 2; i++) {
+    await client.callTool({ name: "record_progress", arguments: { verb: "answered", object: `${el}#q2`, level: "child",
+      result: { correct: false, misconception: "counting-skips" } } });
+  }
+  const open = json(await client.callTool({ name: "get_learner", arguments: { course: el } }));
+  const mis = (x) => [...(x.mastery.open_misconceptions ?? []), ...(x.mastery.suspected_misconceptions ?? [])];
+  assert.ok(mis(open).includes("counting-skips"), JSON.stringify(open).slice(0, 400));
+  const ans = json(await client.callTool({ name: "record_progress", arguments: { verb: "answered", object: `${el}#q2`, level: "child",
+    result: { correct: true } } }));
+  assert.deepEqual(ans.event.result.refuted, ["counting-skips"], "refuted comes from the question block");
+  const cleared = json(await client.callTool({ name: "get_learner", arguments: { course: el } }));
+  assert.ok(!mis(cleared).includes("counting-skips"));
+});
+
+test("show_question marks the tutor's own question with its lang and accepts a plain string translation", async () => {
+  const own = await client.callTool({ name: "show_question", arguments: { question: { kind: "multiple_choice", id: "own-de", purpose: "warmup",
+    level: "child", lang: "de", question: "Welche Zahl kommt nach 7?", explanation: "Nach 7 kommt 8.",
+    options: [{ text: "8", correct: true, feedback: "Ja." }, { text: "9", correct: false, feedback: "Nein." }, { text: "6", correct: false, feedback: "Nein." }] } } });
+  assert.ok(!own.isError, own.content[0].text);
+  assert.equal(own.structuredContent.lang, "de");
+  const tr = await client.callTool({ name: "show_question", arguments: { element: "ptf:el/demo/counting", question_id: "q2", lang: "de",
+    translations: { q2: "Welche Zahl kommt nach sieben?" } } });
+  assert.ok(!tr.isError, tr.content[0].text);
+  assert.equal(tr.structuredContent.question.question, "Welche Zahl kommt nach sieben?");
+});
